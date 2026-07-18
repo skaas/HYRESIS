@@ -42,7 +42,7 @@ export const BLOCK3_SPEC = {
         "정의 붕괴",
         "hashline=sha256:2bf338011e47c5eb4957abdcf232bf7c0f1ad07c738f8112d93f22d5888ec597",
       ],
-      candidates: ["단일", "인간", "정의", "자기"],
+      candidates: ["단일", "인간", "정의", "자기", "¬정의(자기, 자기)"],
     },
   },
   synthesisRules: [

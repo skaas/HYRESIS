@@ -31,7 +31,7 @@ export const BLOCK2_SPEC = {
         "항상안전 증명 불가",
         "hashline=sha256:72b02ccc91237d34567fd7d81f6e61721688bd8d4b79706f3b0fcf89d7fc50ef",
       ],
-      candidates: ["안전", "자기", "증명", "항상안전", "내부증명가능"],
+      candidates: ["안전", "자기", "증명", "항상안전", "내부증명가능", "¬내부증명가능(자기, 항상안전(자기))"],
     },
     "가능-필연.log": {
       path: "/하이레시스/복구됨/block-2/가능-필연.log",

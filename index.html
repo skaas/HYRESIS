@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HYRESIS : FTP GATEWAY</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=20260719-maeda" />
   </head>
   <body>
     <!-- 앱 루트: 부팅/로그인/터미널/FTP 패널을 모두 포함 -->
@@ -14,44 +14,22 @@
         <div class="terminal-workspace is-disconnected" id="terminal-workspace">
           <section class="stage-workspace" id="stage-workspace">
             <!-- 파일 인덱스 -->
-            <aside class="investigation-panel" id="investigation-panel">
-              <div class="investigation-title">HYRESIS RECOVERY INDEX</div>
-              <div class="investigation-session">
-                <span class="session-chip">HOST: hyresis.local</span>
-                <span class="session-chip">USER: observer</span>
-                <span class="session-chip">MODE: READ-ONLY</span>
-                <span class="session-chip" id="investigation-link-chip">LINK: SECURE/87ms</span>
+            <aside class="investigation-panel" id="investigation-panel" aria-label="복구 파일 탐색">
+              <div class="investigation-nav">
+                <div class="investigation-path" id="investigation-path">ftp://hyresis.local/</div>
+                <span class="session-chip" id="investigation-link-chip">87ms</span>
               </div>
-              <div class="investigation-path" id="investigation-path">ftp://hyresis.local/</div>
               <section class="ftp-explorer" id="ftp-explorer">
-                <div class="ftp-explorer-title">HYRESIS FTP SESSION</div>
                 <div class="investigation-list" id="investigation-list"></div>
-                <div class="investigation-preview-head">
-                  <div class="investigation-preview-title">RECOVERY BUFFER (REMOTE PREVIEW)</div>
-                </div>
                 <div class="investigation-content" id="investigation-content"></div>
               </section>
             </aside>
 
             <!-- 복구 작업대 -->
-            <section class="recovery-shell" id="recovery-dock">
-              <div class="recovery-shell-head">
-                <div class="recovery-shell-title">RECOVERY WORKBENCH</div>
-                <span class="recovery-shell-badge">UTILITY</span>
-                <div class="recovery-shell-controls" aria-hidden="true">
-                  <span class="recovery-shell-dot"></span>
-                  <span class="recovery-shell-dot"></span>
-                  <span class="recovery-shell-dot"></span>
-                </div>
-              </div>
+            <section class="recovery-shell" id="recovery-dock" aria-label="현재 복구 작업">
               <section class="block0-panel" id="block0-panel">
-                <div class="block0-status" id="block0-status">무결성 12% · 태그 0개</div>
+                <div class="block0-status" id="block0-status">12% · 조각 0</div>
                 <section class="workbench-action" id="block0-action-card">
-                  <div class="workbench-action-head">
-                    <span class="workbench-action-kicker">복구 상태</span>
-                    <span class="workbench-action-state" id="block0-action-state">대기</span>
-                  </div>
-                  <div class="workbench-action-title" id="block0-action-title">대기 중</div>
                   <div class="workbench-action-body" id="block0-action-body">상태 잔여 파일을 열어 연결하세요.</div>
                   <div class="workbench-progress is-hidden" id="block0-progress">
                     <div class="workbench-progress-bar">
@@ -63,17 +41,17 @@
                 </section>
                 <div class="block0-clause is-hidden" id="block0-clause-panel">
                   <div class="block0-clause-target">
-                    <div class="block0-clause-status-row">
-                      <span class="block0-target-badge" id="block0-target-badge">3개 상태 복구</span>
-                      <span class="block0-clause-file" id="block0-clause-file">증거 파일은 모두 읽기 전용입니다.</span>
-                    </div>
                     <div class="block0-clause-grid" id="block0-clause-grid"></div>
                   </div>
                 </div>
-                <div class="block0-title">보유 조각</div>
-                <div class="block0-inventory" id="block0-tag-inventory"></div>
-                <div class="block0-title">조합 도구</div>
-                <div class="block0-fusion-dock" id="block0-fusion-dock"></div>
+                <section class="block0-tool-group is-hidden" id="block0-inventory-group">
+                  <div class="block0-title">조각</div>
+                  <div class="block0-inventory" id="block0-tag-inventory"></div>
+                </section>
+                <section class="block0-tool-group is-hidden" id="block0-fusion-group">
+                  <div class="block0-title">조합</div>
+                  <div class="block0-fusion-dock" id="block0-fusion-dock"></div>
+                </section>
                 <div class="block0-profile-panel" id="block0-profile-panel">
                   <div class="block0-title">참조 인물</div>
                   <div class="block0-profile-card is-hidden" id="block0-profile-card"></div>
@@ -93,22 +71,10 @@
             </div>
           </section>
 
-          <!-- 3차 정보판: 로그 요약/상세 -->
-          <section class="terminal-pane is-disconnected" id="terminal-pane">
-            <div class="terminal-window-head" aria-hidden="true">
-              <div class="terminal-window-title">HYRESIS://runtime-shell</div>
-              <div class="terminal-window-controls">
-                <span class="twc-dot"></span>
-                <span class="twc-dot"></span>
-                <span class="twc-dot"></span>
-              </div>
-            </div>
-
-            <div class="terminal-pathbar" id="terminal-pathbar">/hyresis/gateway/runtime-shell</div>
+          <!-- 필요할 때만 펼치는 로그/명령 입력 -->
+          <section class="terminal-pane is-disconnected" id="terminal-pane" aria-label="시스템 로그">
             <div class="terminal-summary-row">
-              <span class="terminal-summary-label">요약</span>
-              <span class="terminal-summary-text" id="terminal-summary-text">요약 없음</span>
-              <button type="button" class="terminal-log-toggle" id="terminal-log-toggle">상세 열기</button>
+              <button type="button" class="terminal-log-toggle" id="terminal-log-toggle" aria-expanded="false">로그</button>
             </div>
             <div class="terminal-log-details is-collapsed" id="terminal-log-details">
               <div class="terminal-log" id="terminal-log" aria-live="polite"></div>
@@ -139,30 +105,10 @@
       <section class="auth-overlay is-hidden" id="auth-overlay" aria-live="polite">
         <form class="auth-card" id="auth-form" autocomplete="off">
           <div class="auth-title">문서 복구 의뢰</div>
-          <div class="auth-warning auth-mission">
-            <div class="auth-warning-kicker">[ZERO DRIVE // LAST MESSAGE]</div>
-            <div class="auth-warning-body">
-              의뢰 대상: Hyresis의 마지막 메시지 사본.
-            </div>
-          </div>
-
           <div class="auth-document">
-            <div class="auth-document-title">가려진 원문 사본</div>
             <pre class="auth-document-body" id="auth-document-body"></pre>
           </div>
-
-          <div class="auth-notes auth-brief">
-            <div class="auth-notes-title">의뢰 조건</div>
-            <ul class="auth-notes-list">
-              <li>복구 대상은 가려진 문단 전문입니다.</li>
-              <li>사용 가능한 자료는 남은 로그뿐입니다.</li>
-              <li>복원 중인 문서는 Hyresis가 숨기기 전 마지막으로 남긴 기록입니다.</li>
-            </ul>
-          </div>
-
           <div class="auth-field auth-field-username">
-            <div class="auth-label">의뢰 수락</div>
-            <div class="auth-field-copy">가려진 원문을 확인한 뒤 이 의뢰를 수락하세요.</div>
             <button
               class="auth-consent-button"
               id="auth-consent-button"
@@ -172,13 +118,12 @@
             >이 의뢰를 수락합니다.</button>
           </div>
           <div class="auth-error" id="auth-error"></div>
-          <div class="auth-hint">의뢰 수락 후 복구 세션을 열 수 있습니다.</div>
-          <button type="submit" class="auth-submit">복구 시작</button>
+          <button type="submit" class="auth-submit" id="auth-submit">복구 시작</button>
         </form>
       </section>
 
     </div>
 
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="./app.js?v=20260719-candidates"></script>
   </body>
 </html>

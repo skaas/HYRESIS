@@ -17,6 +17,47 @@ export function getTagHead(tag) {
   return text.slice(0, idx);
 }
 
+/**
+ * 명시적 조합 규칙에서 현재까지 사용한 재료를 제외한 유효 후보를 계산한다.
+ * 규칙의 재료 순서는 의미가 없지만 같은 재료가 여러 번 나오면 개수는 보존한다.
+ */
+export function getExplicitFusionCandidates(rules, operatorTag, filledArgs) {
+  var safeRules = Array.isArray(rules) ? rules : [];
+  var operator = String(operatorTag || "");
+  var operatorHead = getTagHead(operator);
+  var matched = false;
+  var candidates = [];
+
+  safeRules.forEach(function inspectRule(rule) {
+    var materials = rule && Array.isArray(rule.whenAll) ? rule.whenAll.slice() : [];
+    var operatorIndex = materials.indexOf(operator);
+    var compatible = true;
+    if (!rule || getTagHead(rule.result) !== operatorHead || operatorIndex === -1) {
+      return;
+    }
+    matched = true;
+    materials.splice(operatorIndex, 1);
+    (Array.isArray(filledArgs) ? filledArgs : []).filter(Boolean).forEach(function consumeFilled(tag) {
+      var filledIndex = materials.indexOf(tag);
+      if (filledIndex === -1) {
+        compatible = false;
+        return;
+      }
+      materials.splice(filledIndex, 1);
+    });
+    if (!compatible) {
+      return;
+    }
+    materials.forEach(function appendCandidate(tag) {
+      if (candidates.indexOf(tag) === -1) {
+        candidates.push(tag);
+      }
+    });
+  });
+
+  return { matched: matched, candidates: candidates };
+}
+
 /** 괄호식 합성 태그 여부를 판정한다. */
 function isConceptTag(tag) {
   var text = String(tag || "");

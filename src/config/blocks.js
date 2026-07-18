@@ -1,9 +1,9 @@
-import { BLOCK0_SPEC } from "./block0.js";
-import { BLOCK1_SPEC } from "./block1.js";
-import { BLOCK2_SPEC } from "./block2.js";
-import { BLOCK3_SPEC } from "./block3.js";
-import { BLOCK4_SPEC } from "./block4.js";
-import { BLOCK5_SPEC } from "./block5.js";
+import { BLOCK0_SPEC } from "./block0.js?v=20260719";
+import { BLOCK1_SPEC } from "./block1.js?v=20260719";
+import { BLOCK2_SPEC } from "./block2.js?v=20260719";
+import { BLOCK3_SPEC } from "./block3.js?v=20260719";
+import { BLOCK4_SPEC } from "./block4.js?v=20260719";
+import { BLOCK5_SPEC } from "./block5.js?v=20260719";
 
 export const BLOCK_SPECS = [
   BLOCK0_SPEC,
