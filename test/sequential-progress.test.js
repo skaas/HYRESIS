@@ -18,6 +18,19 @@ test("all narrative blocks have files, two recovery fields, and terminal output"
     assert.ok(Object.keys(spec.files).length >= 3);
     assert.equal(spec.clause.questions.length, 2);
     assert.ok(spec.clause.outputText.length >= 2);
+    assert.ok(spec.clause.interpretation.title);
+    assert.ok(spec.clause.interpretation.paragraphs.length >= 2);
+    assert.ok(spec.clause.interpretation.conclusion);
+  });
+});
+
+test("every block provides a readable interpretation after its answers are restored", () => {
+  BLOCK_SPECS.forEach((spec) => {
+    const interpretation = spec.clause.interpretation;
+    assert.ok(interpretation, `${spec.id} needs a completion interpretation`);
+    assert.ok(interpretation.title.trim().length > 0);
+    assert.ok(interpretation.paragraphs.every((paragraph) => paragraph.trim().length > 0));
+    assert.ok(interpretation.conclusion.trim().length > 0);
   });
 });
 

@@ -1,7 +1,7 @@
 import { GAME_CONFIG, OPENING_SEQUENCE } from "./src/config/config.js";
-import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js";
-import { BLOCK1_SPEC } from "./src/config/block1.js";
-import { BLOCK_SPECS } from "./src/config/blocks.js?v=20260719";
+import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js?v=20260719-interpretation";
+import { BLOCK1_SPEC } from "./src/config/block1.js?v=20260719-interpretation";
+import { BLOCK_SPECS } from "./src/config/blocks.js?v=20260719-interpretation";
 import { FLOW_PHASE, state, elements } from "./src/state/state.js?v=20260719";
 import {
   BLOCK0_TRANSITION_ACTION,
@@ -902,7 +902,7 @@ function buildWorkbenchActionViewModel(prefix) {
         toneClass: "is-resolved",
         stateLabel: "RESOLVED",
         title: "복구 완료",
-        body: "통합 상태가 복원되었습니다.",
+        body: "복원된 챕터의 의미를 아래 해석에서 확인하세요.",
         progressLabel: "",
         progressValue: 0,
         isHidden: false,
@@ -1022,7 +1022,7 @@ function buildWorkbenchActionViewModel(prefix) {
       toneClass: "is-resolved",
       stateLabel: "RESOLVED",
       title: "복구 완료",
-      body: "다음 증거 흐름을 확인하세요.",
+      body: "복원된 챕터의 의미를 아래 해석에서 확인하세요.",
       progressLabel: "",
       progressValue: 0,
       isHidden: false,
@@ -3545,7 +3545,61 @@ function renderBlock0BatchSlotHtml(slotView) {
   );
 }
 
-function renderSequentialClauseHtml(vm) {
+function escapeChapterInterpretationText(value) {
+  return String(value || "").replace(/[&<>"']/g, function replaceUnsafeCharacter(character) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;",
+    }[character];
+  });
+}
+
+function renderChapterInterpretationHtml(prefix, spec, options) {
+  var clause = (spec && spec.clause) || {};
+  var interpretation = clause.interpretation || {};
+  var paragraphs = Array.isArray(interpretation.paragraphs) ? interpretation.paragraphs : [];
+  var outputText = Array.isArray(clause.outputText) ? clause.outputText : [];
+  var chapterNumber = getSequentialBlockNumber(prefix);
+  var showFullDocumentButton = Boolean(options && options.showFullDocumentButton);
+  var title = interpretation.title || (spec && spec.title) || "복원된 챕터";
+  var paragraphHtml = paragraphs.map(function renderInterpretationParagraph(paragraph) {
+    return '<p class="chapter-interpretation-paragraph">' + escapeChapterInterpretationText(paragraph) + "</p>";
+  }).join("");
+  var conclusionHtml = interpretation.conclusion
+    ? '<p class="chapter-interpretation-conclusion">' + escapeChapterInterpretationText(interpretation.conclusion) + "</p>"
+    : "";
+  var logicHtml = outputText.map(function renderRestoredLogic(line) {
+    return '<div class="chapter-interpretation-logic-line">' + escapeChapterInterpretationText(line) + "</div>";
+  }).join("");
+  var fullDocumentButtonHtml = showFullDocumentButton
+    ? '<button type="button" class="chapter-interpretation-document-button" id="block0-manuscript-open">복원된 전문 보기</button>'
+    : "";
+
+  return (
+    '<section class="chapter-interpretation" aria-label="챕터 해석 완료">' +
+    '<div class="chapter-interpretation-header">' +
+    '<div class="chapter-interpretation-status"><span class="chapter-interpretation-dot" aria-hidden="true"></span>' +
+    "CHAPTER " + chapterNumber + " · 해석 완료</div>" +
+    '<h2 class="chapter-interpretation-title">' + escapeChapterInterpretationText(title) + "</h2>" +
+    '<p class="chapter-interpretation-lead">복구한 논리식을 읽을 수 있는 문장으로 풀었습니다.</p>' +
+    "</div>" +
+    '<div class="chapter-interpretation-body">' + paragraphHtml + conclusionHtml + "</div>" +
+    '<details class="chapter-interpretation-logic">' +
+    '<summary>복원된 논리 보기</summary>' +
+    '<div class="chapter-interpretation-logic-body">' + logicHtml + "</div>" +
+    "</details>" +
+    (fullDocumentButtonHtml ? '<div class="chapter-interpretation-actions">' + fullDocumentButtonHtml + "</div>" : "") +
+    "</section>"
+  );
+}
+
+function renderSequentialClauseHtml(vm, prefix, spec) {
+  if (vm.clauseCompleted) {
+    return renderChapterInterpretationHtml(prefix, spec);
+  }
   if (!vm.batchSlots.length) {
     return '<div class="block0-empty">활성 복구 필드가 없습니다.</div>';
   }
@@ -3705,6 +3759,9 @@ function buildBlock0FullDocumentLines() {
 }
 
 function renderBlock0ManuscriptHtml(vm) {
+  if (vm.clauseCompleted) {
+    return renderChapterInterpretationHtml("block0", BLOCK0_SPEC, { showFullDocumentButton: true });
+  }
   var slotByKey = {};
   vm.batchSlots.forEach(function indexSlot(slotView) {
     slotByKey[slotView.slotKey] = slotView;
@@ -3771,10 +3828,10 @@ function renderBlock0Panel() {
   var vm = buildBlock0PanelViewModel();
 
   if (elements.block0InventoryGroup) {
-    elements.block0InventoryGroup.classList.toggle("is-hidden", vm.tags.length === 0);
+    elements.block0InventoryGroup.classList.toggle("is-hidden", vm.clauseCompleted || vm.tags.length === 0);
   }
   if (elements.block0FusionGroup) {
-    elements.block0FusionGroup.classList.toggle("is-hidden", vm.tags.length === 0 && !vm.fusion.active);
+    elements.block0FusionGroup.classList.toggle("is-hidden", vm.clauseCompleted || (vm.tags.length === 0 && !vm.fusion.active));
   }
   if (elements.block0Status) {
     elements.block0Status.textContent = vm.statusText;
@@ -3903,9 +3960,11 @@ function renderBlock0Panel() {
     elements.block0ClauseFile.textContent = vm.clauseFileName || "";
   }
   if (elements.block0ClauseGrid) {
-    elements.block0ClauseGrid.innerHTML = getActivePuzzlePrefix() === "block0"
+    var activePrefix = getActivePuzzlePrefix();
+    var activeSpec = getPuzzleSpec(activePrefix);
+    elements.block0ClauseGrid.innerHTML = activePrefix === "block0"
       ? renderBlock0ManuscriptHtml(vm)
-      : renderSequentialClauseHtml(vm);
+      : renderSequentialClauseHtml(vm, activePrefix, activeSpec);
   }
   if (elements.block0ProfilePanel) {
     elements.block0ProfilePanel.classList.toggle("is-hidden", !vm.profile);
