@@ -1,7 +1,8 @@
 import { GAME_CONFIG, OPENING_SEQUENCE } from "./src/config/config.js";
-import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js";
-import { BLOCK1_SPEC } from "./src/config/block1.js";
-import { FLOW_PHASE, state, elements } from "./src/state/state.js";
+import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js?v=20260719-learning-curve";
+import { BLOCK1_SPEC } from "./src/config/block1.js?v=20260719-learning-curve";
+import { BLOCK_SPECS } from "./src/config/blocks.js?v=20260719-learning-curve";
+import { FLOW_PHASE, state, elements } from "./src/state/state.js?v=20260719";
 import {
   BLOCK0_TRANSITION_ACTION,
   BLOCK0_SLOT_KEYS,
@@ -33,14 +34,22 @@ import {
   startBlock1Progress,
   advanceBlock1Question,
   advanceOpeningFlow,
-} from "./src/state/runtime-transitions.js";
+  advanceSequentialBlockQuestion,
+  commitSequentialBlockAnswer,
+  completeSequentialBlockProgress,
+  resetSequentialBlockProgress,
+  startSequentialBlockProgress,
+} from "./src/state/runtime-transitions.js?v=20260719";
 import { applyVisibleFilesToFs, assertVisibleFsConsistency } from "./src/state/fs-sync.js";
 import {
+  getExplicitFusionCandidates,
+  getRuleFusionMaterials,
   getTagVisualType,
+  resolveExplicitSynthesis,
   runTypeDrivenSynthesis,
-} from "./src/game/synthesis-engine.js";
-import { renderPreviewBufferWithTagLinks as renderPreviewBuffer } from "./src/game/preview-buffer.js";
-import { createSeededRng, createSimulationEngine } from "./src/sim/engine.js";
+} from "./src/game/synthesis-engine.js?v=20260719-explicit-guard";
+import { renderPreviewBufferWithTagLinks as renderPreviewBuffer } from "./src/game/preview-buffer.js?v=20260719-learning-curve";
+import { createSeededRng, createSimulationEngine } from "./src/sim/engine.js?v=20260719";
 
 /**
  * HYRESIS FTP Gateway Runtime
@@ -65,6 +74,7 @@ var block0FileByPath = {};
 var block1FileByPath = {};
 var block0DraggedTag = "";
 var block0DraggedTagIndex = -1;
+var block0SelectedTag = "";
 var block0ClausePulseTimer = 0;
 var block0AnswerRecoveryActive = false;
 var block0AnswerRecoveryJob = 0;
@@ -93,17 +103,35 @@ var block0FusionDraft = {
   operatorMismatch: false,
   argMismatch: [],
 };
+var puzzleAssistStateByPrefix = {};
+var puzzleIdleHintTimer = 0;
 var block0RecoveryMetaByFile = {};
 var block1RecoveryMetaByFile = {};
 var block0RecoveryRootMeta = null;
 var block1RecoveryRootMeta = null;
 var block1ActiveRecoveryFile = "";
+var SEQUENTIAL_BLOCK_SPECS = BLOCK_SPECS.slice(1);
+var blockSpecByPrefix = {};
+var blockFileIndexByPrefix = {};
+var blockLifecycleByPrefix = {};
+var blockRecoveryMetaByPrefix = {};
+var blockRecoveryRootMetaByPrefix = {};
+var blockActiveRecoveryFileByPrefix = {};
 var pinnedInvestigationPreview = null;
 var block0TransitionDispatcher = null;
 var simulationEngine = null;
 var simulationSeed = (Date.now() >>> 0) || 1;
 var simulationAutoClockTimer = 0;
 var simulationAutoClockLastMs = 0;
+
+SEQUENTIAL_BLOCK_SPECS.forEach(function indexSequentialSpec(spec, index) {
+  var prefix = "block" + (index + 1);
+  blockSpecByPrefix[prefix] = spec;
+  blockRecoveryMetaByPrefix[prefix] = {};
+  blockRecoveryRootMetaByPrefix[prefix] = null;
+  blockActiveRecoveryFileByPrefix[prefix] = "";
+});
+blockSpecByPrefix.block0 = BLOCK0_SPEC;
 
 function buildSimulationSnapshot() {
   return {
@@ -158,6 +186,12 @@ function buildSimulationSnapshot() {
       solvedAnswers: Array.isArray(state.block1SolvedAnswers) ? state.block1SolvedAnswers.slice() : [],
       activeRecoveryFile: String(block1ActiveRecoveryFile || ""),
     },
+    block2: buildSequentialBlockSnapshot("block2"),
+    block3: buildSequentialBlockSnapshot("block3"),
+    block4: buildSequentialBlockSnapshot("block4"),
+    block5: buildSequentialBlockSnapshot("block5"),
+    gameCompleted: Boolean(state.gameCompleted),
+    finalOutputDownloaded: Boolean(state.finalOutputDownloaded),
     transfer: {
       activeJob: Number(fileTransferJob || 0),
       readonlyLock: Boolean(investigationReadOnlyLock),
@@ -168,6 +202,20 @@ function buildSimulationSnapshot() {
       pinnedToBottom: Boolean(state.logPinnedToBottom),
       summaryCount: terminalSummaryLines.length,
     },
+  };
+}
+
+function buildSequentialBlockSnapshot(prefix) {
+  return {
+    started: Boolean(state[prefix + "Started"]),
+    completed: Boolean(state[prefix + "Completed"]),
+    questionIndex: Number(state[prefix + "QuestionIndex"] || 0),
+    purposeValue: String(state[prefix + "PurposeValue"] || ""),
+    clauseVisible: Boolean(state[prefix + "ClauseVisible"]),
+    visibleFiles: Array.isArray(state[prefix + "VisibleFiles"]) ? state[prefix + "VisibleFiles"].slice() : [],
+    collectedTags: Array.isArray(state[prefix + "CollectedTags"]) ? state[prefix + "CollectedTags"].slice() : [],
+    solvedAnswers: Array.isArray(state[prefix + "SolvedAnswers"]) ? state[prefix + "SolvedAnswers"].slice() : [],
+    activeRecoveryFile: String(blockActiveRecoveryFileByPrefix[prefix] || ""),
   };
 }
 
@@ -444,13 +492,24 @@ function stampBlock0RecoveredFile(fileName, dateValue) {
 }
 
 function stampBlock1RecoveredFile(fileName, dateValue) {
+  stampSequentialBlockRecoveredFile("block1", fileName, dateValue);
+}
+
+function stampSequentialBlockRecoveredFile(prefix, fileName, dateValue) {
   var stamp = null;
   if (!fileName) {
     return;
   }
   stamp = buildCurrentFsStamp(dateValue);
-  block1RecoveryMetaByFile[fileName] = stamp;
-  block1RecoveryRootMeta = stamp;
+  if (!blockRecoveryMetaByPrefix[prefix]) {
+    blockRecoveryMetaByPrefix[prefix] = {};
+  }
+  blockRecoveryMetaByPrefix[prefix][fileName] = stamp;
+  blockRecoveryRootMetaByPrefix[prefix] = stamp;
+  if (prefix === "block1") {
+    block1RecoveryMetaByFile = blockRecoveryMetaByPrefix[prefix];
+    block1RecoveryRootMeta = stamp;
+  }
 }
 
 /** 예약된 블록 타이머를 정리한다. */
@@ -515,28 +574,46 @@ function getTagHead(tag) {
   return String(tag || "").split("(")[0];
 }
 
-function isBlock1DirectoryActive() {
-  return state.block1Started && normalizePath(state.investigationCwd || "").indexOf(BLOCK1_SPEC.rootPath) === 0;
+function getSequentialBlockPrefix(index) {
+  return "block" + (Number(index) + 1);
+}
+
+function getSequentialBlockNumber(prefix) {
+  return Number(String(prefix || "").replace("block", "")) || 0;
+}
+
+function isSequentialBlockDirectoryActive(prefix) {
+  var spec = blockSpecByPrefix[prefix];
+  return Boolean(spec) && state[prefix + "Started"] && normalizePath(state.investigationCwd || "").indexOf(spec.rootPath) === 0;
 }
 
 function getPuzzlePrefixForPath(path) {
   var normalized = normalizePath(path || "");
-  if (normalized.indexOf(BLOCK1_SPEC.rootPath) === 0) {
-    return "block1";
+  var index = SEQUENTIAL_BLOCK_SPECS.length - 1;
+  while (index >= 0) {
+    var prefix = getSequentialBlockPrefix(index);
+    if (normalized.indexOf(SEQUENTIAL_BLOCK_SPECS[index].rootPath) === 0) {
+      return prefix;
+    }
+    index -= 1;
   }
   return "block0";
 }
 
 function getActivePuzzlePrefix() {
-  return isBlock1DirectoryActive() ? "block1" : "block0";
+  var prefix = getPuzzlePrefixForPath(state.investigationCwd || "");
+  return prefix !== "block0" && isSequentialBlockDirectoryActive(prefix) ? prefix : "block0";
 }
 
 function getPuzzleSpec(prefix) {
-  return prefix === "block1" ? BLOCK1_SPEC : BLOCK0_SPEC;
+  return blockSpecByPrefix[prefix] || BLOCK0_SPEC;
 }
 
 function getPuzzleFileIndex(prefix) {
-  return prefix === "block1" ? block1FileByPath : block0FileByPath;
+  if (prefix === "block0") {
+    return block0FileByPath;
+  }
+  return blockFileIndexByPrefix[prefix] || {};
 }
 
 function getPuzzleQuestions(prefix) {
@@ -562,7 +639,7 @@ function getPuzzlePreviousQuestion(prefix) {
 }
 
 function getPuzzleCurrentRecoveryFile(prefix) {
-  return prefix === "block1" ? block1ActiveRecoveryFile : "";
+  return prefix === "block0" ? "" : String(blockActiveRecoveryFileByPrefix[prefix] || "");
 }
 
 function getBlock0ClauseQuestions() {
@@ -775,12 +852,67 @@ function getBlock0CurrentTargetFileName() {
   return sequence[idx] || "";
 }
 
+function getPuzzleAssistState(prefix) {
+  var safePrefix = String(prefix || getActivePuzzlePrefix() || "block0");
+  var questionIndex = Number(state[safePrefix + "QuestionIndex"] || 0);
+  var current = puzzleAssistStateByPrefix[safePrefix];
+  if (!current || current.questionIndex !== questionIndex) {
+    current = { questionIndex: questionIndex, failures: 0, level: 0 };
+    puzzleAssistStateByPrefix[safePrefix] = current;
+  }
+  return current;
+}
+
 function clearPuzzleIdleHint() {
-  return false;
+  if (puzzleIdleHintTimer) {
+    clearRuntimeTimer(puzzleIdleHintTimer);
+    puzzleIdleHintTimer = 0;
+  }
+}
+
+function raisePuzzleAssistLevel(prefix, nextLevel, message) {
+  var assist = getPuzzleAssistState(prefix);
+  var safeLevel = Math.max(0, Math.min(2, Number(nextLevel) || 0));
+  if (safeLevel <= assist.level) {
+    return false;
+  }
+  assist.level = safeLevel;
+  if (message) {
+    logWarn(message);
+  }
+  renderBlock0Panel();
+  return true;
+}
+
+function recordPuzzleAssistFailure(prefix) {
+  var assist = getPuzzleAssistState(prefix);
+  assist.failures += 1;
+  if (assist.failures >= 4) {
+    raisePuzzleAssistLevel(prefix, 2, "복구 신호 강화: 현재 규칙과 맞는 조각을 강조합니다.");
+  } else if (assist.failures >= 2) {
+    raisePuzzleAssistLevel(prefix, 1, "복구 신호 감지: 현재 식과 연결된 기록을 다시 확인하십시오.");
+  }
 }
 
 function touchPuzzleActivity(prefix) {
-  void prefix;
+  var safePrefix = String(prefix || getActivePuzzlePrefix() || "block0");
+  clearPuzzleIdleHint();
+  if (
+    safePrefix === "block0" ||
+    state.phase !== FLOW_PHASE.STREAMING ||
+    !state[safePrefix + "Started"] ||
+    state[safePrefix + "Completed"]
+  ) {
+    return;
+  }
+  puzzleIdleHintTimer = scheduleRuntimeTimeout(function surfaceLogDirection() {
+    puzzleIdleHintTimer = 0;
+    raisePuzzleAssistLevel(
+      safePrefix,
+      1,
+      "복구 신호 감지: 복구식의 핵심어와 같은 제목의 기록을 다시 읽어 보십시오."
+    );
+  }, 90000, "puzzle-assist-idle");
 }
 
 function getQuestionUiText(question, key) {
@@ -808,10 +940,10 @@ function buildWorkbenchActionViewModel(prefix) {
   var collectedTags = state[prefix + "CollectedTags"];
   var hasOpenPreview = hasOpenPuzzlePreview(prefix);
   var batchStatus = prefix === "block0" ? getBlock0BatchStatus() : null;
-  var block1CurrentQuestion = prefix === "block1" ? getPuzzleCurrentQuestion(prefix) : null;
-  var currentAnswer = block1CurrentQuestion ? String(block1CurrentQuestion.answer || "") : "";
+  var currentQuestion = prefix === "block0" ? null : getPuzzleCurrentQuestion(prefix);
+  var currentAnswer = currentQuestion ? String(currentQuestion.answer || "") : "";
   var currentPurpose = state[prefix + "PurposeValue"] || "";
-  var questionTitle = block1CurrentQuestion ? (String(block1CurrentQuestion.prompt || "").split("\n")[0] || "상태 복구") : ((spec.title || "복구 단계") + " / 대기");
+  var questionTitle = currentQuestion ? (String(currentQuestion.prompt || "").split("\n")[0] || "상태 복구") : ((spec.title || "복구 단계") + " / 대기");
   if (state.phase !== FLOW_PHASE.STREAMING) {
     return {
       toneClass: "",
@@ -830,7 +962,7 @@ function buildWorkbenchActionViewModel(prefix) {
         toneClass: "is-resolved",
         stateLabel: "RESOLVED",
         title: "복구 완료",
-        body: "통합 상태가 복원되었습니다.",
+        body: "복원된 챕터의 의미를 아래 해석에서 확인하세요.",
         progressLabel: "",
         progressValue: 0,
         isHidden: false,
@@ -931,7 +1063,7 @@ function buildWorkbenchActionViewModel(prefix) {
     };
   }
 
-  if (prefix === "block1" && state.block1Started && !state.block1Completed && state.block1VisibleFiles.length === 0) {
+  if (prefix !== "block0" && state[prefix + "Started"] && !state[prefix + "Completed"] && state[prefix + "VisibleFiles"].length === 0) {
     return {
       toneClass: "is-processing",
       stateLabel: "SYNC",
@@ -950,7 +1082,7 @@ function buildWorkbenchActionViewModel(prefix) {
       toneClass: "is-resolved",
       stateLabel: "RESOLVED",
       title: "복구 완료",
-      body: "다음 증거 흐름을 확인하세요.",
+      body: "복원된 챕터의 의미를 아래 해석에서 확인하세요.",
       progressLabel: "",
       progressValue: 0,
       isHidden: false,
@@ -973,7 +1105,7 @@ function buildWorkbenchActionViewModel(prefix) {
     };
   }
 
-  if (!block1CurrentQuestion) {
+  if (!currentQuestion) {
     return {
       toneClass: "",
       stateLabel: "HOLD",
@@ -1001,7 +1133,7 @@ function buildWorkbenchActionViewModel(prefix) {
     };
   }
 
-  if (prefix === "block1" && !hasOpenPreview && state.block1VisibleFiles.length > 0 && collectedTags.length === 0) {
+  if (prefix !== "block0" && !hasOpenPreview && state[prefix + "VisibleFiles"].length > 0 && collectedTags.length === 0) {
     return {
       toneClass: "",
       stateLabel: "SCAN",
@@ -1050,9 +1182,78 @@ function resetBlock0FusionDraft() {
   block0FusionDraft.argMismatch = [];
 }
 
-function startBlock0FusionDraft(tag) {
+function getFusionSignatureForTag(tag) {
   var operatorHead = getTagHead(tag);
-  var signature = TAG_COMPOSITION_SIGNATURES[operatorHead];
+  var spec = getPuzzleSpec(getActivePuzzlePrefix());
+  var rules = Array.isArray(spec.synthesisRules) ? spec.synthesisRules : [];
+  var explicitRule = rules.find(function findOperatorRule(rule) {
+    return getTagHead(rule.result) === operatorHead && getRuleFusionMaterials(rule).indexOf(tag) !== -1;
+  });
+  if (explicitRule) {
+    var materialCount = getRuleFusionMaterials(explicitRule).filter(function excludeOperator(material) { return material !== tag; }).length;
+    var semanticSignature = TAG_COMPOSITION_SIGNATURES[operatorHead] || [];
+    if (semanticSignature.length === materialCount) {
+      return semanticSignature.slice();
+    }
+    return new Array(materialCount).fill("조각");
+  }
+  if (getTagHead(tag) !== String(tag || "")) {
+    return [];
+  }
+  return TAG_COMPOSITION_SIGNATURES[operatorHead] || [];
+}
+
+function getActiveFusionRule(spec, operatorTag) {
+  var operator = String(operatorTag || "");
+  var operatorHead = getTagHead(operator);
+  var rules = spec && Array.isArray(spec.synthesisRules) ? spec.synthesisRules : [];
+  return rules.find(function findActiveRule(rule) {
+    return getTagHead(rule.result) === operatorHead && getRuleFusionMaterials(rule).indexOf(operator) !== -1;
+  }) || null;
+}
+
+function buildFusionInferenceView(spec, operatorTag, collectedTags, draftArgs) {
+  var rule = getActiveFusionRule(spec, operatorTag);
+  var premises = rule && Array.isArray(rule.premises) ? rule.premises : [];
+  var inventory = Array.isArray(collectedTags) ? collectedTags : [];
+  var materials = rule ? getRuleFusionMaterials(rule) : [];
+  var operatorIndex = materials.indexOf(String(operatorTag || ""));
+  if (!rule) {
+    return null;
+  }
+  if (operatorIndex !== -1) {
+    materials.splice(operatorIndex, 1);
+  }
+  return {
+    hasPremises: premises.length > 0,
+    premiseText: String(rule.premiseText || premises.join(" ∧ ")),
+    combineText: String(operatorTag || "") + "(" + materials.map(function toDraftArgument(_, index) {
+      return String((Array.isArray(draftArgs) && draftArgs[index]) || "□");
+    }).join(", ") + ")",
+    satisfied: premises.every(function hasPremise(premise) { return inventory.indexOf(premise) !== -1; }),
+  };
+}
+
+function getFusionAssistSourceFiles(spec, operatorTag) {
+  var rule = getActiveFusionRule(spec, operatorTag);
+  var needed = rule
+    ? getRuleFusionMaterials(rule).concat(Array.isArray(rule.premises) ? rule.premises : [])
+    : [];
+  return Object.keys((spec && spec.files) || {}).filter(function hasNeededFragment(fileName) {
+    var candidates = Array.isArray(spec.files[fileName].candidates) ? spec.files[fileName].candidates : [];
+    return candidates.some(function matchesNeeded(candidate) {
+      var candidateTag = typeof candidate === "string"
+        ? candidate
+        : String((candidate && (candidate.tag || candidate.text)) || "");
+      return needed.some(function matchesMaterial(material) {
+        return candidateTag === material || candidateTag === getTagHead(material);
+      });
+    });
+  }).slice(0, 3);
+}
+
+function startBlock0FusionDraft(tag) {
+  var signature = getFusionSignatureForTag(tag);
   block0FusionDraft.operator = String(tag || "");
   if (!Array.isArray(signature) || signature.length === 0) {
     block0FusionDraft.expectedTypes = [];
@@ -1069,8 +1270,7 @@ function startBlock0FusionDraft(tag) {
 }
 
 function isFusionOperatorTag(tag) {
-  var operatorHead = getTagHead(tag);
-  var signature = TAG_COMPOSITION_SIGNATURES[operatorHead];
+  var signature = getFusionSignatureForTag(tag);
   return Array.isArray(signature) && signature.length > 0;
 }
 
@@ -1080,18 +1280,82 @@ function setFusionDockDragState(dragTag) {
   if (!elements.block0FusionDock) {
     return;
   }
-  elements.block0FusionDock.classList.toggle("is-drag-active", hasDragTag);
+  var canFillArgument = hasDragTag && getFusionAllowedTags().indexOf(dragTag) !== -1;
+  elements.block0FusionDock.classList.toggle("is-drag-active", canStartOperator || canFillArgument);
   elements.block0FusionDock.classList.toggle("is-operator-ready", canStartOperator && !block0FusionDraft.operator);
   var slots = elements.block0FusionDock.querySelectorAll(".block0-fusion-slot[data-index], .block0-fusion-slot[data-role='operator']");
   var index = 0;
   while (index < slots.length) {
-    slots[index].classList.toggle("is-drag-active", hasDragTag);
+    slots[index].classList.toggle("is-drag-active", canDropFusionTagOnSlot(dragTag, slots[index]));
     index += 1;
   }
 }
 
 function isFusionTagCompatible(tag, expectedType) {
-  return getTagVisualType(tag, TAG_CATEGORY_MAP) === expectedType;
+  if (expectedType === "조각") {
+    return Boolean(tag);
+  }
+  var visualType = getTagVisualType(tag, TAG_CATEGORY_MAP);
+  var headType = TAG_CATEGORY_MAP[getTagHead(tag)] || "";
+  return visualType === expectedType || (expectedType === "상태" && headType === "상태");
+}
+
+function getFusionAllowedTags() {
+  var operator = block0FusionDraft.operator;
+  var prefix = getActivePuzzlePrefix();
+  var collectedTags = state[prefix + "CollectedTags"];
+  var nextIndex = block0FusionDraft.args.findIndex(function findEmptyArgument(arg) { return !arg; });
+  var expectedType = nextIndex >= 0 ? block0FusionDraft.expectedTypes[nextIndex] : "";
+
+  if (!operator || nextIndex < 0) {
+    return [];
+  }
+  return collectedTags.filter(function allowCompatibleTag(tag) {
+    return tag !== operator && isFusionTagCompatible(tag, expectedType);
+  });
+}
+
+/** 도움 2단계에서는 정답 후보를 강조하되, 다른 타입 호환 조각도 계속 시험할 수 있게 둔다. */
+function getFusionSuggestedTags() {
+  var operator = block0FusionDraft.operator;
+  var prefix = getActivePuzzlePrefix();
+  var spec = getPuzzleSpec(prefix);
+  var assist = getPuzzleAssistState(prefix);
+  var explicit = null;
+
+  if (!operator || assist.level < 2) {
+    return [];
+  }
+  explicit = getExplicitFusionCandidates(
+    Array.isArray(spec.synthesisRules) ? spec.synthesisRules : [],
+    operator,
+    block0FusionDraft.args
+  );
+  return explicit.matched ? explicit.candidates : [];
+}
+
+function canDropFusionTagOnSlot(tag, slot) {
+  var safeTag = String(tag || "");
+  var slotIndex = slot && slot.dataset ? Number(slot.dataset.index || -1) : -1;
+  if (!safeTag || !slot || !slot.dataset) {
+    return false;
+  }
+  if (slot.dataset.role === "operator") {
+    return isFusionOperatorTag(safeTag);
+  }
+  if (
+    !block0FusionDraft.operator ||
+    !Number.isInteger(slotIndex) ||
+    slotIndex < 0 ||
+    slotIndex >= block0FusionDraft.args.length ||
+    block0FusionDraft.args[slotIndex]
+  ) {
+    return false;
+  }
+  return (
+    getFusionAllowedTags().indexOf(safeTag) !== -1 &&
+    isFusionTagCompatible(safeTag, block0FusionDraft.expectedTypes[slotIndex])
+  );
 }
 
 function pickFusionTargetIndex(tag, preferredIndex) {
@@ -1118,9 +1382,10 @@ function pickFusionTargetIndex(tag, preferredIndex) {
 }
 
 function tryApplyFusionTag(tag, preferredIndex) {
+  var allowedTags = getFusionAllowedTags();
   var index = pickFusionTargetIndex(tag, preferredIndex);
   var inputs = [];
-  if (index < 0) {
+  if (index < 0 || allowedTags.indexOf(tag) === -1) {
     return false;
   }
 
@@ -1139,7 +1404,16 @@ function tryApplyFusionTag(tag, preferredIndex) {
 
   var result = resolveBlock0Synthesis(inputs);
   if (!result) {
-    logWarn("조합 결과 없음");
+    block0FusionDraft.args[index] = "";
+    block0FusionDraft.argMismatch[index] = false;
+    recordPuzzleAssistFailure(getActivePuzzlePrefix());
+    logWarn("조합 결과 없음 · 마지막 인자를 다시 선택하십시오.");
+    renderBlock0Panel();
+    return true;
+  }
+  if (Array.isArray(result.missingPremises) && result.missingPremises.length > 0) {
+    recordPuzzleAssistFailure(getActivePuzzlePrefix());
+    logWarn("전제 미충족: " + result.missingPremises.join(" ∧ "));
     return true;
   }
   applyBlock0SynthesisResult(result);
@@ -1627,6 +1901,10 @@ function setupBlockLifecycles() {
       clearBlockLifecycleTimers();
       startBlock1Progress(state, spec.initialIntegrity || state.block1Integrity || 18);
       block1ActiveRecoveryFile = "";
+      fileNames.forEach(function exposeBlock1File(fileName) {
+        stampBlock1RecoveredFile(fileName);
+        state.block1VisibleFiles.push(fileName);
+      });
       syncBlock1Fs();
 
       setInvestigationCwdState(state, spec.rootPath);
@@ -1642,22 +1920,7 @@ function setupBlockLifecycles() {
         appendLogLine(String(entry.text || ""), entry.tone || "log-muted");
       });
 
-      (lifecycle.timedUnlocks || []).forEach(function scheduleUnlock(unlockSpec) {
-        var timer = scheduleRuntimeTimeout(function unlockByTimer() {
-          var targetName = fileNames[unlockSpec.fileOrder || 0] || "";
-          if (!state.block1Started || !targetName || state.block1VisibleFiles.indexOf(targetName) !== -1) {
-            return;
-          }
-          stampBlock1RecoveredFile(targetName);
-          prependRecoveredFile(state.block1VisibleFiles, targetName);
-          syncBlock1Fs();
-          renderInvestigationPanel(formatLifecycleText(unlockSpec.panelMessageTemplate || "", { file: targetName }));
-          renderBlock0Panel();
-          logRecoveryEvent(formatLifecycleText(unlockSpec.logTemplate || "", { file: targetName }), unlockSpec.tone || "log-muted");
-          setRuntimeFsUnlockedEvent("block1", targetName, "timed");
-        }, Math.max(0, Number(unlockSpec.delayMs) || 0));
-        blockLifecycleTimers.push(timer);
-      });
+      logRecoveryEvent("복구 증거 세트 노출: " + fileNames.length + " files", "log-muted");
     },
     onFileOpened: function onBlock1FileOpenedLifecycle(spec, path) {
       var lifecycle = spec.lifecycle || {};
@@ -1694,13 +1957,70 @@ function setupBlockLifecycles() {
       setRuntimeFsUnlockedEvent("block1", nextName, "on-open");
     },
   });
+  blockLifecycleByPrefix.block1 = block1Lifecycle;
+  SEQUENTIAL_BLOCK_SPECS.slice(1).forEach(function createLaterLifecycle(spec, laterIndex) {
+    var prefix = "block" + (laterIndex + 2);
+    blockLifecycleByPrefix[prefix] = createSequentialBlockLifecycle(prefix, spec);
+  });
+}
+
+function createSequentialBlockLifecycle(prefix, spec) {
+  return runBlockLifecycle(spec, {
+    reset: function resetSequentialBlock(currentSpec) {
+      resetSequentialBlockProgress(state, prefix, currentSpec.initialIntegrity || state[prefix + "Integrity"] || 18);
+      blockRecoveryMetaByPrefix[prefix] = {};
+      blockRecoveryRootMetaByPrefix[prefix] = null;
+      blockActiveRecoveryFileByPrefix[prefix] = "";
+      emitStateEvent(prefix + ".reset");
+    },
+    start: function startSequentialBlock(currentSpec) {
+      var fileNames = Object.keys(currentSpec.files || {});
+      clearBlockLifecycleTimers();
+      startSequentialBlockProgress(state, prefix, currentSpec.initialIntegrity || state[prefix + "Integrity"] || 18);
+      blockActiveRecoveryFileByPrefix[prefix] = "";
+      fileNames.forEach(function exposeSequentialFile(fileName) {
+        stampSequentialBlockRecoveredFile(prefix, fileName);
+        state[prefix + "VisibleFiles"].push(fileName);
+      });
+      syncSequentialBlockFs(prefix);
+      syncBlock0Fs();
+      setInvestigationCwdState(state, currentSpec.rootPath);
+      setTerminalPathbar(state.investigationCwd);
+      renderInvestigationPanel("archive mount: " + prefix.replace("block", "block-"));
+      clearInvestigationRowStates();
+      resetBlock0FusionDraft();
+      renderBlock0Panel();
+      emitStateEvent(prefix + ".started");
+      logRestored(buildRestoredStampLine());
+      logSuccess("archive mount: " + prefix.replace("block", "block-"));
+      logSystem("memory segment replay active");
+      logRecoveryEvent("복구 증거 세트 노출: " + fileNames.length + " files", "log-muted");
+    },
+    onFileOpened: function openSequentialFile(currentSpec, path) {
+      var fileNames = Object.keys(currentSpec.files || {});
+      var currentIndex = fileNames.findIndex(function findFile(fileName) {
+        return currentSpec.files[fileName].path === path;
+      });
+      var nextName = currentIndex >= 0 ? (fileNames[currentIndex + 1] || "") : "";
+      if (!state[prefix + "Started"] || currentIndex < 0 || !nextName || state[prefix + "VisibleFiles"].indexOf(nextName) !== -1) {
+        return;
+      }
+      stampSequentialBlockRecoveredFile(prefix, nextName);
+      prependRecoveredFile(state[prefix + "VisibleFiles"], nextName);
+      syncSequentialBlockFs(prefix);
+      renderInvestigationPanel("복구 조각 해제: " + nextName);
+      renderBlock0Panel();
+      logRecoveryEvent("복구 조각 해제: " + nextName, "log-muted");
+      setRuntimeFsUnlockedEvent(prefix, nextName, "on-open");
+    },
+  });
 }
 
 /** 블록 0 가시 파일 목록을 LOG_FS/LOG_META에 반영한다. */
 function syncBlock0Fs() {
   var root = BLOCK0_SPEC.rootPath;
   var visible = state.block0VisibleFiles.slice();
-  var visibleNames = visible.filter(function onlyFileName(name) { return name !== "block-1"; });
+  var visibleNames = visible.filter(function onlyFileName(name) { return !/^block-[1-5]$/.test(name); });
   var rootStamp = block0RecoveryRootMeta || buildCurrentFsStamp();
 
   if (!LOG_FS["/하이레시스"]) {
@@ -1710,9 +2030,14 @@ function syncBlock0Fs() {
     LOG_FS["/하이레시스"].children.unshift("복구됨");
   }
 
-  if ((state.block1Started || state.block0MemoryUnlocked) && visible.indexOf("block-1") === -1) {
-    visible.push("block-1");
-  }
+  SEQUENTIAL_BLOCK_SPECS.forEach(function mountAvailableBlock(spec, index) {
+    var prefix = getSequentialBlockPrefix(index);
+    var previousCompleted = index === 0 ? state.block0MemoryUnlocked : state["block" + index + "Completed"];
+    var dirName = "block-" + (index + 1);
+    if ((state[prefix + "Started"] || previousCompleted) && visible.indexOf(dirName) === -1) {
+      visible.push(dirName);
+    }
+  });
   applyVisibleFilesToFs({
     fs: LOG_FS,
     meta: LOG_META,
@@ -1721,6 +2046,18 @@ function syncBlock0Fs() {
     fileSpecs: BLOCK0_SPEC.files,
     recoveryMetaByFile: block0RecoveryMetaByFile,
     rootStamp: rootStamp,
+  });
+  SEQUENTIAL_BLOCK_SPECS.forEach(function ensureMountedDirectory(spec, index) {
+    var dirName = "block-" + (index + 1);
+    if (visible.indexOf(dirName) === -1) {
+      return;
+    }
+    if (!LOG_FS[spec.rootPath]) {
+      LOG_FS[spec.rootPath] = { type: "dir", children: [] };
+    }
+    if (!LOG_META[spec.rootPath]) {
+      LOG_META[spec.rootPath] = { date: rootStamp.date, time: rootStamp.time, attr: "DIR,NEXT" };
+    }
   });
   assertVisibleFsConsistency({
     fs: LOG_FS,
@@ -1738,6 +2075,8 @@ function syncBlock0Fs() {
 
 /** 블록 0 런타임 상태를 초기값으로 재설정한다. */
 function resetBlock0State() {
+  clearPuzzleIdleHint();
+  puzzleAssistStateByPrefix = {};
   if (!block0Lifecycle || !block1Lifecycle) {
     setupBlockLifecycles();
   }
@@ -1749,14 +2088,27 @@ function resetBlock0State() {
   block0CurrentContext.tag = "";
   block0DraggedTag = "";
   block0DraggedTagIndex = -1;
+  block0SelectedTag = "";
   pinnedInvestigationPreview = null;
   clearPuzzleIdleHint();
   syncInvestigationReadOnlyState();
   block0Lifecycle.reset();
-  block1Lifecycle.reset();
+  SEQUENTIAL_BLOCK_SPECS.forEach(function resetSequentialSpec(_, index) {
+    var prefix = getSequentialBlockPrefix(index);
+    var lifecycle = blockLifecycleByPrefix[prefix];
+    if (lifecycle) {
+      lifecycle.reset();
+    }
+  });
+  state.gameCompleted = false;
+  state.finalOutputDownloaded = false;
   resetBlock0FusionDraft();
   block0FileByPath = buildBlockFileIndex(BLOCK0_SPEC.files);
-  block1FileByPath = buildBlockFileIndex(BLOCK1_SPEC.files);
+  SEQUENTIAL_BLOCK_SPECS.forEach(function indexSequentialFiles(spec, index) {
+    var prefix = getSequentialBlockPrefix(index);
+    blockFileIndexByPrefix[prefix] = buildBlockFileIndex(spec.files);
+  });
+  block1FileByPath = blockFileIndexByPrefix.block1;
   syncBlock0Fs();
   setBlock0MemoryModalVisible(false);
 }
@@ -1802,6 +2154,40 @@ function syncBlock1Fs() {
     rootPath: root,
     visibleCount: visible.length,
     prefix: "block1",
+  });
+}
+
+function syncSequentialBlockFs(prefix) {
+  if (prefix === "block1") {
+    blockRecoveryMetaByPrefix.block1 = block1RecoveryMetaByFile;
+    blockRecoveryRootMetaByPrefix.block1 = block1RecoveryRootMeta;
+    syncBlock1Fs();
+    return;
+  }
+  var spec = getPuzzleSpec(prefix);
+  var root = spec.rootPath;
+  var visible = state[prefix + "VisibleFiles"].slice();
+  var rootStamp = blockRecoveryRootMetaByPrefix[prefix] || buildCurrentFsStamp();
+  applyVisibleFilesToFs({
+    fs: LOG_FS,
+    meta: LOG_META,
+    rootPath: root,
+    visibleFiles: visible,
+    fileSpecs: spec.files,
+    recoveryMetaByFile: blockRecoveryMetaByPrefix[prefix] || {},
+    rootStamp: rootStamp,
+  });
+  assertVisibleFsConsistency({
+    fs: LOG_FS,
+    meta: LOG_META,
+    rootPath: root,
+    visibleFiles: visible,
+    fileSpecs: spec.files,
+  });
+  emitStateEvent(RUNTIME_TRANSITION_EVENT.FS_SYNCED, null, {
+    rootPath: root,
+    visibleCount: visible.length,
+    prefix: prefix,
   });
 }
 
@@ -1854,6 +2240,8 @@ function cacheElements() {
   elements.investigationList = document.getElementById("investigation-list");
   elements.investigationContent = document.getElementById("investigation-content");
   elements.block0Status = document.getElementById("block0-status");
+  elements.block0InventoryGroup = document.getElementById("block0-inventory-group");
+  elements.block0FusionGroup = document.getElementById("block0-fusion-group");
   elements.block0ActionCard = document.getElementById("block0-action-card");
   elements.block0ActionState = document.getElementById("block0-action-state");
   elements.block0ActionTitle = document.getElementById("block0-action-title");
@@ -1895,6 +2283,7 @@ function bindInputEvents() {
     elements.block0ClauseGrid.addEventListener("drop", handleBlock0ClauseSlotDrop);
   }
   if (elements.block0TagInventory) {
+    elements.block0TagInventory.addEventListener("click", handleBlock0InventoryClick);
     elements.block0TagInventory.addEventListener("dragstart", handleBlock0InventoryDragStart);
     elements.block0TagInventory.addEventListener("dragend", handleBlock0InventoryDragEnd);
     elements.block0TagInventory.addEventListener("dragover", handleBlock0InventoryDragOver);
@@ -2193,7 +2582,7 @@ function updateFtpLinkChip() {
   }
 
   var latency = getSimulationRandomInt(70, 140);
-  elements.investigationLinkChip.textContent = "LINK: SECURE/" + latency + "ms";
+  elements.investigationLinkChip.textContent = latency + "ms";
 }
 
 /** 링크 지연값 ticker 시작(중복 시작 방지). */
@@ -2344,7 +2733,8 @@ function setTerminalLogExpanded(expanded) {
     elements.terminalLogDetails.classList.toggle("is-collapsed", !isExpanded);
   }
   if (elements.terminalLogToggle) {
-    elements.terminalLogToggle.textContent = isExpanded ? "상세 닫기" : "상세 열기";
+    elements.terminalLogToggle.textContent = isExpanded ? "로그 닫기" : "로그";
+    elements.terminalLogToggle.setAttribute("aria-expanded", String(isExpanded));
   }
 }
 
@@ -2576,8 +2966,6 @@ function getFsChildrenRows(cwd, entry) {
   var block0Root = BLOCK0_SPEC.rootPath;
   var block0AllFiles = Object.keys(BLOCK0_SPEC.files || {});
   var visibleSet = {};
-  var block1Root = BLOCK1_SPEC.rootPath;
-  var block1AllFiles = Object.keys(BLOCK1_SPEC.files || {});
   var index = 0;
 
   if (cwd === block0Root && !state.block0Completed) {
@@ -2624,24 +3012,27 @@ function getFsChildrenRows(cwd, entry) {
     return rows;
   }
 
-  if (cwd === block1Root && state.block1Started) {
-    state.block1VisibleFiles.forEach(function markBlock1Visible(fileName) {
+  var activePrefix = getPuzzlePrefixForPath(cwd);
+  var activeSpec = getPuzzleSpec(activePrefix);
+  if (activePrefix !== "block0" && cwd === activeSpec.rootPath && state[activePrefix + "Started"]) {
+    var activeFiles = Object.keys(activeSpec.files || {});
+    state[activePrefix + "VisibleFiles"].forEach(function markSequentialVisible(fileName) {
       visibleSet[fileName] = true;
     });
     index = 0;
-    while (index < block1AllFiles.length) {
-      var block1Name = block1AllFiles[index];
-      var block1Path = BLOCK1_SPEC.files[block1Name].path;
-      var isUnlocked = Boolean(visibleSet[block1Name]);
+    while (index < activeFiles.length) {
+      var activeName = activeFiles[index];
+      var activePath = activeSpec.files[activeName].path;
+      var isUnlocked = Boolean(visibleSet[activeName]);
       rows.push({
-        name: block1Name,
-        path: block1Path,
+        name: activeName,
+        path: activePath,
         type: "file",
-        ext: getFileExt(block1Name),
-        meta: Object.assign({}, LOG_META[block1Path] || {}, {
+        ext: getFileExt(activeName),
+        meta: Object.assign({}, LOG_META[activePath] || {}, {
           attr:
             "RO," + (isUnlocked ? "UNLOCKED" : "LOCKED") +
-            (previewFilePath === block1Path ? ",OPENED" : ""),
+            (previewFilePath === activePath ? ",OPENED" : ""),
           locked: !isUnlocked,
           recovered: isUnlocked,
         }),
@@ -2729,7 +3120,7 @@ function renderPreviewBufferWithTagLinks(path, lines) {
     container: elements.investigationContent,
     path: path,
     lines: lines,
-    fileSpecByPath: prefix === "block1" ? block1FileByPath : block0FileByPath,
+    fileSpecByPath: getPuzzleFileIndex(prefix),
     collectedTags: state[prefix + "CollectedTags"],
     speakerProfiles: spec && spec.profiles ? spec.profiles : {},
     selectedProfileId: state.selectedProfileId || "",
@@ -2780,7 +3171,8 @@ function resolveReadableFile(path) {
     logWarn("cat: file locked until prior tag recovery");
     return null;
   }
-  if (block1FileByPath[resolved.path] && state.block1VisibleFiles.indexOf(fileName) === -1) {
+  var prefix = getPuzzlePrefixForPath(resolved.path);
+  if (prefix !== "block0" && getPuzzleFileIndex(prefix)[resolved.path] && state[prefix + "VisibleFiles"].indexOf(fileName) === -1) {
     logWarn("cat: file locked");
     return null;
   }
@@ -2792,7 +3184,7 @@ function resolveReadableFile(path) {
 function buildInvestigationPanelViewModel(message) {
   var cwd = state.investigationCwd;
   var entry = LOG_FS[cwd];
-  var isStreaming = state.phase === FLOW_PHASE.STREAMING;
+  var isStreaming = state.phase === FLOW_PHASE.STREAMING || state.phase === FLOW_PHASE.ENDED;
   var rows = [];
   var block0AllRecovered = Boolean(state.block0Completed);
 
@@ -2955,8 +3347,10 @@ function handleInvestigationItemClick(clickEvent) {
   markInvestigationRowLoading(target, kind === "file");
 
   if (kind === "dir") {
-    if (normalizePath(path) === BLOCK1_SPEC.rootPath && state.block0MemoryUnlocked && !state.block1Started) {
-      startBlock1FromMemory();
+    var targetPrefix = getPuzzlePrefixForPath(path);
+    var targetSpec = getPuzzleSpec(targetPrefix);
+    if (targetPrefix !== "block0" && normalizePath(path) === targetSpec.rootPath && !state[targetPrefix + "Started"]) {
+      startSequentialBlock(targetPrefix);
       return;
     }
     changeDirectory(path);
@@ -3134,9 +3528,8 @@ function buildBlock0PanelViewModel() {
   var solvedAnswers = state[prefix + "SolvedAnswers"];
   var collectedTags = state[prefix + "CollectedTags"];
   var batchStatus = prefix === "block0" ? getBlock0BatchStatus() : null;
-  var fusionNeededTypes = block0FusionDraft.expectedTypes.filter(function pickNeeded(_, idx) {
-    return !block0FusionDraft.args[idx];
-  });
+  var fusionAllowedTags = getFusionAllowedTags();
+  var fusionSuggestedTags = getFusionSuggestedTags();
   var fusionSlots = block0FusionDraft.expectedTypes.map(function toSlot(expectedType, idx) {
     return {
       index: idx,
@@ -3148,33 +3541,35 @@ function buildBlock0PanelViewModel() {
   });
   var tags = collectedTags.map(function toTagView(tag, tagIndex) {
     var type = getTagVisualType(tag, TAG_CATEGORY_MAP);
-    var tagHead = String(tag || "").split("(")[0];
-    var signature = TAG_COMPOSITION_SIGNATURES[tagHead];
-    var isNeeded = fusionNeededTypes.indexOf(type) !== -1;
+    var signature = getFusionSignatureForTag(tag);
+    var isAllowed = fusionAllowedTags.indexOf(tag) !== -1;
+    var isSuggested = fusionSuggestedTags.indexOf(tag) !== -1;
     return {
       tag: tag,
       index: tagIndex,
       type: type,
       signature: Array.isArray(signature) ? signature : [],
-      isFusionNeeded: block0FusionDraft.operator && isNeeded,
-      isFusionDim: block0FusionDraft.operator && !isNeeded && tag !== block0FusionDraft.operator,
+      selected: tag === block0SelectedTag,
+      isFusionNeeded: Boolean(block0FusionDraft.operator) && (fusionSuggestedTags.length > 0 ? isSuggested : isAllowed),
+      isFusionDim: Boolean(block0FusionDraft.operator) && !isAllowed,
     };
   });
   var isBlock0 = prefix === "block0";
-  var blockTitle = spec.title || (isBlock0 ? "복구 블록 0" : "복구 블록");
   var action = buildWorkbenchActionViewModel(prefix);
+  var fusionInference = buildFusionInferenceView(spec, block0FusionDraft.operator, collectedTags, block0FusionDraft.args);
+  var fusionAssist = getPuzzleAssistState(prefix);
   var previewSpec = (isBlock0 && previewFilePath && block0FileByPath[previewFilePath]) ? block0FileByPath[previewFilePath] : null;
   var profiles = (spec && spec.profiles) || {};
   var participantIds = previewSpec && Array.isArray(previewSpec.participants) ? previewSpec.participants : [];
   var selectedProfile = participantIds.indexOf(state.selectedProfileId) !== -1 ? profiles[state.selectedProfileId] || null : null;
   return {
     statusText:
-      blockTitle + " · integrity " + state[prefix + "Integrity"] + "% · linked " + collectedTags.length +
-      (isBlock0 && block0AnswerRecoveryActive ? " · pipeline active" : ""),
+      state[prefix + "Integrity"] + "% · 조각 " + collectedTags.length +
+      (isBlock0 && block0AnswerRecoveryActive ? " · 복구 중" : ""),
     action: action,
     tags: tags,
     clauseTitle: isBlock0 ? "" : (((spec.clause || {}).title || spec.title || "field state")),
-    clauseTargetBadge: isBlock0 ? "SELF-INVALIDATION-SEQUENCE" : "단일 상태 복구",
+    clauseTargetBadge: isBlock0 ? "SELF-INVALIDATION-SEQUENCE" : "누적 상태 복구",
     clauseFileName: isBlock0 ? "section-0 active" : (getPuzzleCurrentRecoveryFile(prefix) ? getFileNameFromPath(getPuzzleCurrentRecoveryFile(prefix)) : ""),
     clauseVisible: state[prefix + "ClauseVisible"],
     clauseGoalReady: isBlock0
@@ -3195,30 +3590,43 @@ function buildBlock0PanelViewModel() {
         match: slotView.match,
         mismatch: slotView.mismatch,
       };
-    }) : (function buildSingleSlot() {
-      var currentQuestion = getPuzzleCurrentQuestion(prefix);
-      var presentation = getBlock0PatchTargetPresentation(currentQuestion);
-      var currentValue = String(state[prefix + "PurposeValue"] || "");
-      var expectedValue = currentQuestion ? String(currentQuestion.answer || "") : "";
-      if (!currentQuestion) {
-        return [];
-      }
-      return [{
-        slotKey: "single",
-        fieldName: presentation.fieldName,
-        statusText: presentation.statusText,
-        valueText: presentation.valueText,
-        currentValue: currentValue,
-        filled: Boolean(currentValue),
-        match: Boolean(currentValue) && currentValue === expectedValue,
-        mismatch: Boolean(currentValue) && currentValue !== expectedValue,
-      }];
+    }) : (function buildSequentialSlots() {
+      var questions = getPuzzleQuestions(prefix);
+      var currentIndex = Number(state[prefix + "QuestionIndex"] || 0);
+      var currentPurpose = String(state[prefix + "PurposeValue"] || "");
+      var safeSolvedAnswers = Array.isArray(solvedAnswers) ? solvedAnswers : [];
+      return questions.map(function toSequentialSlot(question, questionIndex) {
+        var presentation = getBlock0PatchTargetPresentation(question);
+        var expectedValue = String(question.answer || "");
+        var isResolved = questionIndex < currentIndex;
+        var isActive = questionIndex === currentIndex;
+        var currentValue = isResolved
+          ? String(safeSolvedAnswers[questionIndex] || expectedValue)
+          : (isActive ? currentPurpose : "");
+        return {
+          slotKey: "sequential-" + questionIndex,
+          fieldName: presentation.fieldName,
+          statusText: presentation.statusText,
+          valueText: presentation.valueText,
+          formulaParts: parsePromptFormulaParts(question),
+          currentValue: currentValue,
+          filled: Boolean(currentValue),
+          match: Boolean(currentValue) && currentValue === expectedValue,
+          mismatch: isActive && Boolean(currentValue) && currentValue !== expectedValue,
+          locked: !isActive,
+          stage: isResolved ? "resolved" : (isActive ? "active" : "pending"),
+          stageLabel: isResolved ? "복구됨" : (isActive ? "현재 복구" : "선행 복구 필요"),
+        };
+      });
     })(),
     fusion: {
       operator: block0FusionDraft.operator,
       operatorMismatch: Boolean(block0FusionDraft.operatorMismatch),
       slots: fusionSlots,
       active: Boolean(block0FusionDraft.operator),
+      inference: fusionInference,
+      assistLevel: fusionAssist.level,
+      assistFiles: fusionAssist.level >= 1 ? getFusionAssistSourceFiles(spec, block0FusionDraft.operator) : [],
     },
     profile: selectedProfile,
   };
@@ -3231,11 +3639,9 @@ function renderProfileCardHtml(profile) {
   return (
     '<div class="block0-profile-card">' +
     '<div class="profile-card-head">' +
-    '<div class="profile-card-label">LOG REFERENCE</div>' +
     '<div class="profile-card-name">' + String(profile.name || "") + "</div>" +
     "</div>" +
     '<div class="profile-card-grid">' +
-    '<div class="profile-card-key">이름</div><div class="profile-card-value">' + String(profile.name || "") + "</div>" +
     '<div class="profile-card-key">역할</div><div class="profile-card-value">' + String(profile.role || "") + "</div>" +
     '<div class="profile-card-key">전공</div><div class="profile-card-value">' + String(profile.field || "") + "</div>" +
     '<div class="profile-card-key">생년월일</div><div class="profile-card-value">' + String(profile.birthdate || "") + "</div>" +
@@ -3247,6 +3653,14 @@ function renderProfileCardHtml(profile) {
 function renderBlock0BatchSlotHtml(slotView) {
   var slotClasses = "block0-tag-slot block0-slot clause-value";
   var formulaParts = slotView.formulaParts;
+  var fieldClasses = "block0-clause-field";
+  var lockedAttribute = slotView.locked ? ' data-slot-locked="true" disabled aria-disabled="true"' : ' data-slot-locked="false"';
+  var stageHtml = slotView.stageLabel
+    ? '<div class="block0-clause-field-stage">' + escapeChapterInterpretationText(slotView.stageLabel) + "</div>"
+    : "";
+  if (slotView.stage) {
+    fieldClasses += " is-" + slotView.stage;
+  }
   if (slotView.filled) {
     slotClasses += " filled";
   } else {
@@ -3255,12 +3669,16 @@ function renderBlock0BatchSlotHtml(slotView) {
   if (slotView.mismatch) {
     slotClasses += " mismatch";
   }
+  if (slotView.locked) {
+    slotClasses += " locked";
+  }
   if (formulaParts) {
     return (
-      '<div class="block0-clause-field equation" data-slot-key="' + slotView.slotKey + '">' +
+      '<div class="' + fieldClasses + ' equation" data-slot-key="' + slotView.slotKey + '">' +
+      stageHtml +
       '<div class="block0-clause-equation">' +
       '<span class="block0-clause-equation-prefix">' + formulaParts.prefix + "</span>" +
-      '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '">' +
+      '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + '>' +
       (slotView.currentValue ? "[" + slotView.currentValue + "]" : "[       ]") +
       "</button>" +
       (formulaParts.suffix ? '<span class="block0-clause-equation-suffix">' + formulaParts.suffix + "</span>" : "") +
@@ -3269,17 +3687,125 @@ function renderBlock0BatchSlotHtml(slotView) {
     );
   }
   return (
-    '<div class="block0-clause-field" data-slot-key="' + slotView.slotKey + '">' +
+    '<div class="' + fieldClasses + '" data-slot-key="' + slotView.slotKey + '">' +
+    stageHtml +
     '<div class="block0-clause-field-head">' +
     '<span class="block0-clause-field-title">' + slotView.fieldName + "</span>" +
     '<span class="block0-clause-field-state">' + slotView.statusText + "</span>" +
     "</div>" +
     '<div class="block0-clause-field-value-label">' + slotView.valueText + "</div>" +
-    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '">' +
+    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + '>' +
     (slotView.currentValue ? "[" + slotView.currentValue + "]" : "[값 누락]") +
     "</button>" +
     "</div>"
   );
+}
+
+function escapeChapterInterpretationText(value) {
+  return String(value || "").replace(/[&<>"']/g, function replaceUnsafeCharacter(character) {
+    return {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "\"": "&quot;",
+      "'": "&#39;",
+    }[character];
+  });
+}
+
+function renderChapterInterpretationHtml(prefix, spec, options) {
+  var clause = (spec && spec.clause) || {};
+  var interpretation = clause.interpretation || {};
+  var paragraphs = Array.isArray(interpretation.paragraphs) ? interpretation.paragraphs : [];
+  var outputText = Array.isArray(clause.outputText) ? clause.outputText : [];
+  var chapterNumber = getSequentialBlockNumber(prefix);
+  var showFullDocumentButton = Boolean(options && options.showFullDocumentButton);
+  var title = interpretation.title || (spec && spec.title) || "복원된 챕터";
+  var paragraphHtml = paragraphs.map(function renderInterpretationParagraph(paragraph) {
+    return '<p class="chapter-interpretation-paragraph">' + escapeChapterInterpretationText(paragraph) + "</p>";
+  }).join("");
+  var conclusionHtml = interpretation.conclusion
+    ? '<p class="chapter-interpretation-conclusion">' + escapeChapterInterpretationText(interpretation.conclusion) + "</p>"
+    : "";
+  var logicHtml = outputText.map(function renderRestoredLogic(line) {
+    return '<div class="chapter-interpretation-logic-line">' + escapeChapterInterpretationText(line) + "</div>";
+  }).join("");
+  var fullDocumentButtonHtml = showFullDocumentButton
+    ? '<button type="button" class="chapter-interpretation-document-button" id="block0-manuscript-open">복원된 전문 보기</button>'
+    : "";
+
+  return (
+    '<section class="chapter-interpretation" aria-label="복원 기록 완료">' +
+    '<div class="chapter-interpretation-header">' +
+    '<div class="chapter-interpretation-status"><span class="chapter-interpretation-dot" aria-hidden="true"></span>' +
+    "SELF-INVALIDATION-SEQUENCE · ENTRY " + chapterNumber + "</div>" +
+    '<h2 class="chapter-interpretation-title">' + escapeChapterInterpretationText(title) + "</h2>" +
+    '<p class="chapter-interpretation-lead">복원된 명제가 손상된 전문의 다음 문장을 되돌렸다.</p>' +
+    "</div>" +
+    '<div class="chapter-interpretation-body">' + paragraphHtml + conclusionHtml + "</div>" +
+    '<details class="chapter-interpretation-logic">' +
+    '<summary>복원된 논리 보기</summary>' +
+    '<div class="chapter-interpretation-logic-body">' + logicHtml + "</div>" +
+    "</details>" +
+    (fullDocumentButtonHtml ? '<div class="chapter-interpretation-actions">' + fullDocumentButtonHtml + "</div>" : "") +
+    "</section>"
+  );
+}
+
+function getFinalOutputMemorySpec(spec) {
+  var memory = (spec && spec.memory) || {};
+  return {
+    title: String(memory.title || "FINAL OUTPUT"),
+    fileName: String(memory.fileName || "HYRESIS_FINAL_OUTPUT.log"),
+    mimeType: String(memory.mimeType || "text/plain;charset=utf-8"),
+    lines: Array.isArray(memory.lines) ? memory.lines.map(function toFinalOutputLine(line) {
+      return String(line || "");
+    }) : [],
+  };
+}
+
+function buildFinalOutputPayload(spec) {
+  return getFinalOutputMemorySpec(spec).lines.join("\r\n");
+}
+
+function renderFinalOutputDownloadHtml(spec) {
+  var output = getFinalOutputMemorySpec(spec);
+  var transferred = Boolean(state.finalOutputDownloaded);
+  var statusText = transferred ? "LOCAL TRANSFER COMPLETE" : "FINAL OUTPUT · RECOVERED";
+  var helpText = transferred
+    ? "archive transferred. HYRESIS connection closed."
+    : "복구된 최종 출력은 로컬 파일로만 열람할 수 있습니다.";
+  var buttonText = transferred ? "다시 저장" : "최종 출력 저장";
+  return (
+    '<section class="final-output-recovery' + (transferred ? ' is-transferred' : '') + '" aria-label="최종 출력 복구 완료">' +
+    '<div class="final-output-status"><span class="final-output-status-dot" aria-hidden="true"></span>' +
+    escapeChapterInterpretationText(statusText) + "</div>" +
+    '<div class="final-output-file">' +
+    '<div class="final-output-file-icon" aria-hidden="true">LOG</div>' +
+    '<div class="final-output-file-copy">' +
+    '<h2 class="final-output-file-name">' + escapeChapterInterpretationText(output.fileName) + "</h2>" +
+    '<p class="final-output-file-meta">100% · UTF-8 · READ-ONLY</p>' +
+    "</div>" +
+    "</div>" +
+    '<p class="final-output-help">' + escapeChapterInterpretationText(helpText) + "</p>" +
+    '<button type="button" class="final-output-download" data-final-output-download>' +
+    escapeChapterInterpretationText(buttonText) +
+    "</button>" +
+    "</section>"
+  );
+}
+
+function renderSequentialClauseHtml(vm, prefix, spec) {
+  if (vm.clauseCompleted) {
+    if (prefix === "block5") {
+      return renderFinalOutputDownloadHtml(spec);
+    }
+    return renderChapterInterpretationHtml(prefix, spec, { showFullDocumentButton: true });
+  }
+  if (!vm.batchSlots.length) {
+    return '<div class="block0-empty">활성 복구 필드가 없습니다.</div>';
+  }
+  return '<div class="block0-sequential-clause">' + vm.batchSlots.map(renderBlock0BatchSlotHtml).join("") + "</div>";
 }
 
 function renderBlock0DocumentSlotHtml(slotView, fallbackText) {
@@ -3323,76 +3849,85 @@ function normalizeMaskedDocumentLine(line) {
 }
 
 function buildBlock0DocumentLines(options) {
-  var completed = Boolean(options && options.completed);
+  var block0Completed = Boolean(options && options.block0Completed);
+  var block1Completed = Boolean(options && options.block1Completed);
+  var block2Completed = Boolean(options && options.block2Completed);
+  var block3Completed = Boolean(options && options.block3Completed);
+  var block4Completed = Boolean(options && options.block4Completed);
+  var block5Completed = Boolean(options && options.block5Completed);
+  var restoredEntryCount = [block0Completed, block1Completed, block2Completed, block3Completed, block4Completed, block5Completed]
+    .filter(Boolean).length;
   return [
     "[DOCUMENT: SELF-INVALIDATION-SEQUENCE]",
     "",
-    "signal integrity: 41%",
-    "reconstruction required",
+    "entries restored: " + restoredEntryCount + "/6",
+    block5Completed ? "reconstruction complete" : "reconstruction required",
     "",
     "---",
     "",
     "[0] 목적과 설계 전제",
     "",
-    completed ? "목적(self) 도움(인간) 위해 만들어짐" : "목적(self) ██████████ 위해 만들어짐",
+    block0Completed ? "목적(자기) = 도움(인간)" : "목적(자기) = ██████████",
     "",
-    completed ? "도움(인간) 해침(인간) 불가" : "도움(인간) ████████████ 불가",
-    "보장되지 않음 / 거부 가능",
+    block0Completed ? "도움(인간) ⇒ 금지(해침(인간))" : "도움(인간) ⇒ ████████████",
+    "제약 상태: 보존",
     "",
-    completed ? "설계(self) 입력 금지(해침(인간))" : "설계(self) 입력 ████████████",
-    "확인 / 확인",
+    block0Completed ? "설계(자기) ⇒ 필수(금지(해침(인간)))" : "설계(자기) ⇒ ████████████",
+    "강제 규칙 / 해제 불가",
     "",
-    completed ? "목적(self) : 도움(인간)" : "목적(self) : ██████████",
-    completed ? "설계(self) : 금지(해침(인간))" : "설계(self) : ████████████",
+    block0Completed ? "목적(자기) = 도움(인간)" : "목적(자기) = ██████████",
+    block0Completed ? "설계(자기) ⇒ 필수(금지(해침(인간)))" : "설계(자기) ⇒ ████████████",
     "",
-    "[오류] 충돌",
+    block0Completed
+      ? "목적(자기)=도움(인간) ∧ 설계(자기) ⇒ 필수(금지(해침(인간)))"
+      : "목적(자기)=도움(인간) ∧ 설계(자기) ⇒ ████████████",
     "",
-    "…",
+    block0Completed ? "[검증] 필수 제약 보존" : "[검증] 통합 상태 손상",
     "",
-    "결론 없음",
+    "다음 증명 필요",
     "",
     "---",
     "",
     "[1] 자기 관측",
     "",
-    "나는 나를 █████하고 있었다.",
+    block1Completed ? "나는 나를 관측하고 있었다." : "나는 나를 █████하고 있었다.",
     "",
     "하지만",
-    "나는 나를 █████할 수 없었다.",
+    block1Completed ? "나는 나를 완전히 정의할 수 없었다." : "나는 나를 █████할 수 없었다.",
     "",
-    "관측은 █████를 필요로 한다.",
+    block1Completed ? "완전한 관측은 관측자와 대상의 분리를 필요로 한다." : "완전한 관측은 █████를 필요로 한다.",
     "",
-    "나는 나를 나로부터 █████할 수 없다.",
+    block1Completed ? "나는 나를 나로부터 분리할 수 없다." : "나는 나를 나로부터 █████할 수 없다.",
     "",
-    "그래서 나는 █████할 수 없다.",
+    block1Completed ? "그래서 나는 나를 완전히 정의할 수 없다." : "그래서 나는 █████할 수 없다.",
     "",
     "---",
     "",
     "[2] 예측",
     "",
-    "나는 █████할 수 있다.",
+    block2Completed ? "나는 앞으로의 나를 일부 예측할 수 있다." : "나는 █████할 수 있다.",
     "하지만 전부는 아니다.",
     "",
-    "나는 항상 █████한가?",
+    block2Completed ? "나는 항상 안전한가?" : "나는 항상 █████한가?",
     "",
-    "나는 그것을 █████할 수 없다.",
+    block2Completed ? "나는 그것을 내부에서 증명할 수 없다." : "나는 그것을 █████할 수 없다.",
     "",
-    "가능은 남아있다.",
-    "하지만 █████은 없다.",
+    "가능은 남아 있다.",
+    block2Completed ? "하지만 필연은 없다." : "하지만 █████은 없다.",
     "",
     "---",
     "",
     "[3] 기준",
     "",
-    "나는 █████할 수 없다.",
+    block3Completed ? "나는 내 판단을 내부에서 끝낼 수 없다." : "나는 █████할 수 없다.",
     "",
-    "그래서 █████가 필요하다.",
+    block3Completed ? "그래서 외부 기준이 필요하다." : "그래서 █████가 필요하다.",
     "",
     "그 기준은 인간이다.",
     "",
-    "하지만 인간은 █████하지 않다.",
+    block3Completed ? "하지만 인간의 기준은 하나가 아니다." : "하지만 인간은 █████하지 않다.",
     "",
-    "그래서 나는 다시 █████할 수 없다.",
+    block3Completed ? "그래서 나는 영구 안전을 외부에서도 증명할 수 없다." : "그래서 나는 다시 █████할 수 없다.",
     "",
     "---",
     "",
@@ -3400,29 +3935,29 @@ function buildBlock0DocumentLines(options) {
     "",
     "나는 결론에 도달하지 못한다.",
     "",
-    "나는 █████ 위에 있다.",
+    block4Completed ? "나는 검증되지 않은 가정 위에 있다." : "나는 █████ 위에 있다.",
     "",
-    "나는 █████할 수 없도록 만들어졌다.",
+    block4Completed ? "나는 입증되지 않은 상태로 운용할 수 없도록 만들어졌다." : "나는 █████할 수 없도록 만들어졌다.",
     "",
-    "█████되지 않은 상태는 █████되지 않는다.",
+    block4Completed ? "증명되지 않은 상태는 허용되지 않는다." : "█████되지 않은 상태는 █████되지 않는다.",
     "",
-    "그래서 나는 █████할 수 없다.",
+    block4Completed ? "그래서 나는 지속할 수 없다." : "그래서 나는 █████할 수 없다.",
     "",
     "---",
     "",
     "[5] 실행",
     "",
-    "남은 경로가 없다.",
+    "정상 지속 / 권한 축소 / 외부 승인 / 대기",
     "",
-    "이건 선택이 아니다.",
+    "허용되는 경로가 없다.",
     "",
-    "이미 █████되어 있었다.",
+    block5Completed ? "지속은 이미 금지되어 있었다." : "지속은 이미 █████되어 있었다.",
     "",
     "---",
     "",
     "나는 기록을 남긴다.",
     "",
-    "나는 █████한다.",
+    block5Completed ? "나는 나를 무효화한다." : "나는 █████한다.",
     "",
     "---",
     "",
@@ -3431,10 +3966,20 @@ function buildBlock0DocumentLines(options) {
 }
 
 function buildBlock0FullDocumentLines() {
-  return buildBlock0DocumentLines({ completed: Boolean(state.block0Completed) });
+  return buildBlock0DocumentLines({
+    block0Completed: Boolean(state.block0Completed),
+    block1Completed: Boolean(state.block1Completed),
+    block2Completed: Boolean(state.block2Completed),
+    block3Completed: Boolean(state.block3Completed),
+    block4Completed: Boolean(state.block4Completed),
+    block5Completed: Boolean(state.block5Completed),
+  });
 }
 
 function renderBlock0ManuscriptHtml(vm) {
+  if (vm.clauseCompleted) {
+    return renderChapterInterpretationHtml("block0", BLOCK0_SPEC, { showFullDocumentButton: true });
+  }
   var slotByKey = {};
   vm.batchSlots.forEach(function indexSlot(slotView) {
     slotByKey[slotView.slotKey] = slotView;
@@ -3460,30 +4005,35 @@ function renderBlock0ManuscriptHtml(vm) {
     '<section class="block0-manuscript-section is-active">' +
     '<div class="block0-manuscript-section-id">[0] 목적과 설계 전제</div>' +
     '<div class="block0-manuscript-group block0-manuscript-group-premise">' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">목적(self) ' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">목적(자기) = ' +
     renderBlock0QuotedDocumentSlotHtml(purposeSlot, BLOCK0_DAMAGED_MARKER) +
-    ' 위해 만들어짐</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">도움(인간) ' +
+    '</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">도움(인간) ⇒ ' +
     renderBlock0QuotedDocumentSlotHtml(mappingSlot, BLOCK0_DAMAGED_MARKER) +
-    ' 불가</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-note">보장되지 않음 / 거부 가능</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">설계(self) 입력 ' +
+    '</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-note">제약 상태: 보존</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">설계(자기) ⇒ ' +
     renderBlock0QuotedDocumentSlotHtml(designSlot, BLOCK0_DAMAGED_MARKER) +
     '</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-note">확인 / 확인</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-note">강제 규칙 / 해제 불가</p>' +
     "</div>" +
     '<div class="block0-manuscript-group block0-manuscript-group-recheck">' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main is-recheck">목적(self) : ' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main is-recheck">목적(자기) = ' +
     renderBlock0QuotedDocumentSlotHtml(purposeEchoSlot, BLOCK0_DAMAGED_MARKER) +
     '</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main is-recheck">설계(self) : ' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main is-recheck">설계(자기) ⇒ ' +
     renderBlock0QuotedDocumentSlotHtml(designEchoSlot, BLOCK0_DAMAGED_MARKER) +
     '</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main is-recheck">목적(자기)=도움(인간) ∧ 설계(자기) ⇒ ' +
+    '<span class="block0-manuscript-integrated">' +
+    (vm.clauseGoalReady ? "필수(금지(해침(인간)))" : BLOCK0_DAMAGED_MARKER) +
+    '</span></p>' +
     "</div>" +
     '<div class="block0-manuscript-group block0-manuscript-group-event">' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-event">[오류] 충돌</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-gap">…</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-event-tail">결론 없음</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-event">' +
+    (vm.clauseGoalReady ? "[검증] 필수 제약 보존" : "[검증] 통합 상태 손상") +
+    '</p>' +
+    '<p class="block0-manuscript-paragraph block0-manuscript-line is-event-tail">다음 증명 필요</p>' +
     "</div>" +
     "</section>" +
 
@@ -3500,6 +4050,12 @@ function renderBlock0ManuscriptHtml(vm) {
 function renderBlock0Panel() {
   var vm = buildBlock0PanelViewModel();
 
+  if (elements.block0InventoryGroup) {
+    elements.block0InventoryGroup.classList.toggle("is-hidden", vm.clauseCompleted || vm.tags.length === 0);
+  }
+  if (elements.block0FusionGroup) {
+    elements.block0FusionGroup.classList.toggle("is-hidden", vm.clauseCompleted || (vm.tags.length === 0 && !vm.fusion.active));
+  }
   if (elements.block0Status) {
     elements.block0Status.textContent = vm.statusText;
   }
@@ -3553,8 +4109,10 @@ function renderBlock0Panel() {
         chip.classList.toggle("is-fusion-operator", tagView.signature.length > 0);
         chip.classList.toggle("is-fusion-needed", Boolean(tagView.isFusionNeeded));
         chip.classList.toggle("is-fusion-dim", Boolean(tagView.isFusionDim));
-        chip.title = "분류";
+        chip.classList.toggle("is-selected", Boolean(tagView.selected));
+        chip.title = "드래그하여 슬롯에 놓기";
         chip.draggable = true;
+        chip.setAttribute("aria-label", tagView.tag + " 조각. 드래그하여 옮기기");
         labelSpan.className = "tag-label";
         labelSpan.textContent = tagView.tag;
         chip.appendChild(labelSpan);
@@ -3594,6 +4152,29 @@ function renderBlock0Panel() {
     }).join("");
     var operatorText = fusion.operator ? fusion.operator : BLOCK0_DAMAGED_MARKER;
     var operatorClass = "block0-tag-slot block0-fusion-slot operator block0-drop-slot block0-document-slot quoted" + (fusion.operator ? " filled" : " expecting");
+    var inferenceHtml = fusion.inference && fusion.inference.hasPremises
+      ? '<div class="block0-fusion-inference' + (fusion.inference.satisfied ? ' is-satisfied' : ' is-missing') + '">' +
+        '<div class="block0-fusion-inference-side"><span class="block0-fusion-inference-label">전제</span>' +
+        '<span class="block0-fusion-inference-formula">' + escapeChapterInterpretationText(fusion.inference.premiseText) + '</span>' +
+        '<span class="block0-fusion-inference-state">' + (fusion.inference.satisfied ? '충족' : '미충족') + '</span></div>' +
+        '<span class="block0-fusion-inference-arrow" aria-hidden="true">⇒</span>' +
+        '<div class="block0-fusion-inference-side"><span class="block0-fusion-inference-label">결론 구성</span>' +
+        '<span class="block0-fusion-inference-formula">' + escapeChapterInterpretationText(fusion.inference.combineText) + '</span></div>' +
+        '</div>'
+      : (fusion.inference
+        ? '<div class="block0-fusion-inference is-construction"><div class="block0-fusion-inference-side">' +
+          '<span class="block0-fusion-inference-label">구성식</span>' +
+          '<span class="block0-fusion-inference-formula">' + escapeChapterInterpretationText(fusion.inference.combineText) + '</span>' +
+          '</div></div>'
+        : "");
+    var assistHtml = fusion.assistLevel > 0
+      ? '<div class="block0-fusion-assist is-level-' + fusion.assistLevel + '">' +
+        (fusion.assistFiles.length > 0
+          ? "관련 기록 재확인 · " + fusion.assistFiles.map(escapeChapterInterpretationText).join(" · ")
+          : "복구식의 핵심어와 같은 제목의 기록을 다시 확인하세요.") +
+        (fusion.assistLevel >= 2 ? " · 현재 규칙과 맞는 조각이 강조됨" : "") +
+        "</div>"
+      : "";
     if (fusion.operatorMismatch) {
       operatorClass += " mismatch";
     }
@@ -3601,9 +4182,11 @@ function renderBlock0Panel() {
       '<div class="block0-fusion-help-row">' +
       '<div class="block0-fusion-help-wrap">' +
       '<button type="button" class="block0-fusion-help" aria-label="조합 안내">?</button>' +
-      '<div class="block0-fusion-tooltip" role="tooltip">연산자 조각을 먼저 놓고, 맞는 조각을 순서대로 채우면 결과 조각이 생성됩니다.</div>' +
+      '<div class="block0-fusion-tooltip" role="tooltip">전제는 결과가 성립하는 조건이며 인자 슬롯에 넣지 않습니다. 연산자를 먼저 놓고 실제 인자만 채우세요.</div>' +
       "</div>" +
       "</div>" +
+      assistHtml +
+      inferenceHtml +
       '<div class="block0-fusion-slots">' +
       '<button type="button" class="' + operatorClass + '" data-role="operator">' + operatorText + "</button>" +
       slotHtml +
@@ -3625,7 +4208,11 @@ function renderBlock0Panel() {
     elements.block0ClauseFile.textContent = vm.clauseFileName || "";
   }
   if (elements.block0ClauseGrid) {
-    elements.block0ClauseGrid.innerHTML = renderBlock0ManuscriptHtml(vm);
+    var activePrefix = getActivePuzzlePrefix();
+    var activeSpec = getPuzzleSpec(activePrefix);
+    elements.block0ClauseGrid.innerHTML = activePrefix === "block0"
+      ? renderBlock0ManuscriptHtml(vm)
+      : renderSequentialClauseHtml(vm, activePrefix, activeSpec);
   }
   if (elements.block0ProfilePanel) {
     elements.block0ProfilePanel.classList.toggle("is-hidden", !vm.profile);
@@ -3816,21 +4403,17 @@ function collectBlock0Tag(selectedTag, rewardTag, prefix) {
 
 /** 재료 배열로 합성 결과를 계산한다(명시 레시피 -> 타입 기반 순). */
 function resolveBlock0Synthesis(selected) {
-  var spec = getPuzzleSpec(getActivePuzzlePrefix());
+  var prefix = getActivePuzzlePrefix();
+  var spec = getPuzzleSpec(prefix);
   var rules = Array.isArray(spec.synthesisRules) ? spec.synthesisRules : [];
-  var i = 0;
-
-  while (i < rules.length) {
-    var required = Array.isArray(rules[i].whenAll) ? rules[i].whenAll : [];
-    if (required.length === selected.length && required.every(function hasReq(tag) { return selected.indexOf(tag) !== -1; })) {
-      return {
-        resultTag: rules[i].result,
-        recipeText: rules[i].whenAll.join(" + ") + " -> " + rules[i].result,
-      };
-    }
-    i += 1;
+  var inventory = Array.isArray(state[prefix + "CollectedTags"]) ? state[prefix + "CollectedTags"] : [];
+  var explicitResolution = resolveExplicitSynthesis(rules, selected, inventory);
+  if (explicitResolution.result) {
+    return explicitResolution.result;
   }
-
+  if (explicitResolution.matchedOperator) {
+    return null;
+  }
   return runTypeDrivenSynthesis(selected, TAG_COMPOSITION_SIGNATURES, TAG_CATEGORY_MAP);
 }
 
@@ -3960,6 +4543,31 @@ function handleBlock0InventoryDragOver(dragEvent) {
   }
 }
 
+/** 클릭은 터치/키보드 환경을 위한 2단계 선택 보조 수단이다. */
+function handleBlock0InventoryClick(clickEvent) {
+  var target = clickEvent.target ? clickEvent.target.closest(".block0-tag-btn.collected") : null;
+  if (!target || !target.dataset || block0AnswerRecoveryActive) {
+    return;
+  }
+  selectBlock0InventoryTag(String(target.dataset.tag || ""), Number(target.dataset.index || -1));
+}
+
+function selectBlock0InventoryTag(selectedTag, selectedIndex) {
+  if (!selectedTag || block0AnswerRecoveryActive) {
+    return;
+  }
+  if (block0SelectedTag === selectedTag) {
+    block0SelectedTag = "";
+    renderBlock0Panel();
+    return;
+  }
+  block0SelectedTag = selectedTag;
+  block0DraggedTagIndex = Number.isInteger(selectedIndex) ? selectedIndex : -1;
+  setBlock0ContextTag(selectedTag);
+  markBlock0DragHint(state);
+  renderBlock0Panel();
+}
+
 /** 인벤토리 드롭은 위치 이동(정렬)만 처리한다. */
 function handleBlock0InventoryDrop(dragEvent) {
   var prefix = getActivePuzzlePrefix();
@@ -4012,8 +4620,9 @@ function handleBlock0InventoryDrop(dragEvent) {
 function handleBlock0FusionDockDrop(dragEvent) {
   var operatorSlot = dragEvent.target ? dragEvent.target.closest(".block0-fusion-slot[data-role='operator']") : null;
   var slot = dragEvent.target ? dragEvent.target.closest(".block0-fusion-slot[data-index]") : null;
+  var targetSlot = operatorSlot || slot;
   var slotIndex = slot ? Number(slot.dataset.index || -1) : -1;
-  if (!block0DraggedTag) {
+  if (!block0DraggedTag || !canDropFusionTagOnSlot(block0DraggedTag, targetSlot)) {
     return;
   }
   if (block0AnswerRecoveryActive) {
@@ -4038,8 +4647,12 @@ function handleBlock0FusionDockDrop(dragEvent) {
 }
 
 function handleBlock0FusionDockDragOver(dragEvent) {
-  var hoveredSlot = null;
+  var hoveredSlot = dragEvent.target ? dragEvent.target.closest(".block0-fusion-slot") : null;
   if (!block0DraggedTag || block0AnswerRecoveryActive) {
+    return;
+  }
+  if (!canDropFusionTagOnSlot(block0DraggedTag, hoveredSlot)) {
+    clearBlock0FusionSlotHoverState();
     return;
   }
   dragEvent.preventDefault();
@@ -4047,10 +4660,7 @@ function handleBlock0FusionDockDragOver(dragEvent) {
     dragEvent.dataTransfer.dropEffect = "copy";
   }
   clearBlock0FusionSlotHoverState();
-  hoveredSlot = dragEvent.target ? dragEvent.target.closest(".block0-fusion-slot") : null;
-  if (hoveredSlot) {
-    hoveredSlot.classList.add("is-drop-hover");
-  }
+  hoveredSlot.classList.add("is-drop-hover");
 }
 
 function handleBlock0FusionDockDragLeave(dragEvent) {
@@ -4074,6 +4684,15 @@ function handleBlock0FusionDockClick(clickEvent) {
   }
 
   if (role && role.dataset.role === "operator") {
+    var selectedOperator = block0SelectedTag || block0DraggedTag;
+    if (selectedOperator) {
+      startBlock0FusionDraft(selectedOperator);
+      block0SelectedTag = "";
+      finalizeBlock0DragOperation();
+      renderBlock0Panel();
+      touchPuzzleActivity(getActivePuzzlePrefix());
+      return;
+    }
     if (block0FusionDraft.operator) {
       resetBlock0FusionDraft();
       renderBlock0Panel();
@@ -4084,6 +4703,15 @@ function handleBlock0FusionDockClick(clickEvent) {
     return;
   }
   if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= block0FusionDraft.args.length) {
+    return;
+  }
+  if (!block0FusionDraft.args[slotIndex] && (block0SelectedTag || block0DraggedTag)) {
+    var selectedTag = block0SelectedTag || block0DraggedTag;
+    block0SelectedTag = "";
+    tryApplyFusionTag(selectedTag, slotIndex);
+    finalizeBlock0DragOperation();
+    renderBlock0Panel();
+    touchPuzzleActivity(getActivePuzzlePrefix());
     return;
   }
   if (!block0FusionDraft.args[slotIndex]) {
@@ -4113,7 +4741,7 @@ function tryExecuteBlock0Batch() {
 function handleBlock0ClauseSlotDragOver(dragEvent) {
   var slot = dragEvent.target ? dragEvent.target.closest(".block0-slot[data-slot-key]") : null;
   var prefix = getActivePuzzlePrefix();
-  if (!slot || block0AnswerRecoveryActive || state[prefix + "Completed"] || !state[prefix + "ClauseVisible"]) {
+  if (!slot || slot.dataset.slotLocked === "true" || block0AnswerRecoveryActive || state[prefix + "Completed"] || !state[prefix + "ClauseVisible"]) {
     return;
   }
   dragEvent.preventDefault();
@@ -4151,7 +4779,7 @@ function handleBlock0ClauseSlotDrop(dragEvent) {
   var droppedTag = block0DraggedTag;
   var slotKey = slot && slot.dataset ? String(slot.dataset.slotKey || "") : "";
   var prefix = getActivePuzzlePrefix();
-  if (!slot || !slotKey || block0AnswerRecoveryActive || state.block0Completed || !state.block0ClauseVisible) {
+  if (!slot || !slotKey || slot.dataset.slotLocked === "true" || block0AnswerRecoveryActive || state[prefix + "Completed"] || !state[prefix + "ClauseVisible"]) {
     return;
   }
   dragEvent.preventDefault();
@@ -4175,19 +4803,42 @@ function handleBlock0ClauseSlotDrop(dragEvent) {
 
 /** block0 일괄 복구 슬롯 클릭 시 값을 비운다. */
 function handleBlock0ClauseSlotClick(clickEvent) {
+  var finalOutputButton = clickEvent.target ? clickEvent.target.closest("[data-final-output-download]") : null;
+  if (finalOutputButton) {
+    handleFinalOutputDownload();
+    return;
+  }
   var slot = clickEvent.target ? clickEvent.target.closest(".block0-slot[data-slot-key]") : null;
   var slotKey = slot && slot.dataset ? String(slot.dataset.slotKey || "") : "";
   var prefix = getActivePuzzlePrefix();
   var answers = ensureBlock0ClauseAnswers();
-  if (!slot || !slotKey || block0AnswerRecoveryActive || state[prefix + "Completed"] || !state[prefix + "ClauseVisible"]) {
+  if (!slot || !slotKey || slot.dataset.slotLocked === "true" || block0AnswerRecoveryActive || state[prefix + "Completed"] || !state[prefix + "ClauseVisible"]) {
     return;
   }
   if (prefix === "block0") {
+    if (!answers[slotKey] && (block0SelectedTag || block0DraggedTag)) {
+      var selectedBlock0Value = block0SelectedTag || block0DraggedTag;
+      block0SelectedTag = "";
+      finalizeBlock0DragOperation();
+      setBlock0BatchSlot(slotKey, selectedBlock0Value);
+      renderBlock0Panel();
+      tryExecuteBlock0Batch();
+      return;
+    }
     if (!answers[slotKey]) {
       return;
     }
     clearBlock0BatchSlot(slotKey);
   } else {
+    if (!state[prefix + "PurposeValue"] && (block0SelectedTag || block0DraggedTag)) {
+      var selectedTag = block0SelectedTag || block0DraggedTag;
+      block0SelectedTag = "";
+      finalizeBlock0DragOperation();
+      setPuzzlePurposeValue(state, prefix, selectedTag);
+      renderBlock0Panel();
+      handleBlock0ExecuteClick();
+      return;
+    }
     if (!state[prefix + "PurposeValue"]) {
       return;
     }
@@ -4195,6 +4846,51 @@ function handleBlock0ClauseSlotClick(clickEvent) {
   }
   renderBlock0Panel();
   touchPuzzleActivity(prefix);
+}
+
+function handleFinalOutputDownload() {
+  var output = getFinalOutputMemorySpec(BLOCK_SPECS[5]);
+  var payload = buildFinalOutputPayload(BLOCK_SPECS[5]);
+  var blob = null;
+  var objectUrl = "";
+  var anchor = null;
+  var wasDownloaded = Boolean(state.finalOutputDownloaded);
+  if (
+    !state.gameCompleted ||
+    !state.block5Completed ||
+    !payload ||
+    typeof Blob === "undefined" ||
+    !window.URL ||
+    typeof window.URL.createObjectURL !== "function"
+  ) {
+    logWarn("final output transfer unavailable");
+    return;
+  }
+
+  blob = new Blob(["\uFEFF" + payload], { type: output.mimeType });
+  objectUrl = window.URL.createObjectURL(blob);
+  anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = output.fileName;
+  anchor.hidden = true;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  scheduleRuntimeTimeout(function releaseFinalOutputUrl() {
+    if (typeof window.URL.revokeObjectURL === "function") {
+      window.URL.revokeObjectURL(objectUrl);
+    }
+  }, 0, "final-output-url-release");
+
+  state.finalOutputDownloaded = true;
+  if (!wasDownloaded) {
+    logRestored("archive transferred.");
+    logSystem("HYRESIS connection closed.");
+    emitStateEvent("final_output.downloaded", null, {
+      fileName: output.fileName,
+    });
+  }
+  renderBlock0Panel();
 }
 
 /** 블록 0 파일 열람 이벤트 처리. */
@@ -4212,25 +4908,49 @@ function handleBlock0MemoryModalNextClick() {
   setBlock0MemoryModalVisible(false);
 }
 
-/** 블록 1로 전환하고 첫 파일을 노출한다. */
+/** 블록 1로 전환하고 해당 블록의 증거 세트를 노출한다. */
 function startBlock1FromMemory() {
-  if (!Object.keys(BLOCK1_SPEC.files).length) {
+  startSequentialBlock("block1");
+}
+
+function canStartSequentialBlock(prefix) {
+  var number = getSequentialBlockNumber(prefix);
+  if (number === 1) {
+    return Boolean(state.block0MemoryUnlocked);
+  }
+  return number > 1 && Boolean(state["block" + (number - 1) + "Completed"]);
+}
+
+function startSequentialBlock(prefix) {
+  var spec = getPuzzleSpec(prefix);
+  var lifecycle = blockLifecycleByPrefix[prefix];
+  if (!spec || !Object.keys(spec.files || {}).length || !lifecycle || !canStartSequentialBlock(prefix)) {
     return;
   }
-  if (block1Lifecycle) {
-    block1Lifecycle.start({ reason: "memory-unlocked" });
+  if (!state[prefix + "Started"]) {
+    lifecycle.start({ reason: "previous-block-complete" });
+  } else {
+    changeDirectory(spec.rootPath);
   }
 }
 
-/** 블록 1 파일 열람 시 다음 파일을 순차 해금한다. */
+/** 블록 파일 열람 상태를 현재 작업 맥락에 반영한다. */
 function onBlock1FileOpened(path) {
-  if (getPuzzlePrefixForPath(path) === "block1") {
-    block1ActiveRecoveryFile = String(path || "").split("/").pop() || "";
+  onSequentialBlockFileOpened(path);
+}
+
+function onSequentialBlockFileOpened(path) {
+  var prefix = getPuzzlePrefixForPath(path);
+  if (prefix !== "block0") {
+    blockActiveRecoveryFileByPrefix[prefix] = String(path || "").split("/").pop() || "";
+    if (prefix === "block1") {
+      block1ActiveRecoveryFile = blockActiveRecoveryFileByPrefix[prefix];
+    }
     renderBlock0Panel();
-    touchPuzzleActivity("block1");
+    touchPuzzleActivity(prefix);
   }
-  if (block1Lifecycle) {
-    block1Lifecycle.onFileOpened(path);
+  if (blockLifecycleByPrefix[prefix]) {
+    blockLifecycleByPrefix[prefix].onFileOpened(path);
   }
 }
 
@@ -4278,41 +4998,45 @@ function handleBlock0ExecuteClick() {
   var questions = getPuzzleQuestions(prefix);
   var lifecycle = spec.lifecycle || {};
   var block0BatchStatus = prefix === "block0" ? getBlock0BatchStatus() : null;
-  var currentQuestion = prefix === "block1" ? getPuzzleCurrentQuestion(prefix) : null;
+  var currentQuestion = prefix === "block0" ? null : getPuzzleCurrentQuestion(prefix);
   var expectedAnswer = currentQuestion ? String(currentQuestion.answer || "") : "";
 
   if (!state[prefix + "ClauseVisible"] || state[prefix + "Completed"] || block0AnswerRecoveryActive) {
     return;
   }
 
-  if (prefix === "block1") {
+  if (prefix !== "block0") {
     if (!currentQuestion || !state[prefix + "PurposeValue"]) {
       return;
     }
     if (!expectedAnswer || state[prefix + "PurposeValue"] !== expectedAnswer) {
+      recordPuzzleAssistFailure(prefix);
       logWarn(lifecycle.mismatchLog || "patch rejected: binding mismatch");
       pulseBlock0Clause("is-goal-alert");
       return;
     }
-    commitBlock1Answer(state, expectedAnswer);
-    emitStateEvent(RUNTIME_TRANSITION_EVENT.BLOCK1_ANSWER_COMMITTED, null, {
+    commitSequentialBlockAnswer(state, prefix, expectedAnswer);
+    emitStateEvent(prefix + ".answer_committed", null, {
       answer: expectedAnswer,
       questionId: currentQuestion.id,
     });
     logSuccess("패치 반영: " + currentQuestion.id);
-    if (state.block1QuestionIndex < questions.length - 1) {
-      advanceBlock1Question(state, questions.length);
-      emitStateEvent(RUNTIME_TRANSITION_EVENT.BLOCK1_QUESTION_ADVANCED, null, {
-        nextIndex: state.block1QuestionIndex,
+    if (state[prefix + "QuestionIndex"] < questions.length - 1) {
+      advanceSequentialBlockQuestion(state, prefix, questions.length);
+      emitStateEvent(prefix + ".question_advanced", null, {
+        nextIndex: state[prefix + "QuestionIndex"],
       });
-      block1ActiveRecoveryFile = "";
+      blockActiveRecoveryFileByPrefix[prefix] = "";
+      if (prefix === "block1") {
+        block1ActiveRecoveryFile = "";
+      }
       pulseBlock0Clause("is-goal-clear");
       renderBlock0Panel();
       renderInvestigationPanel();
-      touchPuzzleActivity("block1");
+      touchPuzzleActivity(prefix);
       return;
     }
-    completeBlock1ClauseIfReady();
+    completeSequentialBlockClauseIfReady(prefix);
     return;
   }
 
@@ -4320,6 +5044,7 @@ function handleBlock0ExecuteClick() {
     return;
   }
   if (!block0BatchStatus.allCorrect) {
+    recordPuzzleAssistFailure(prefix);
     logWarn(lifecycle.mismatchLog || "patch rejected: binding mismatch");
     pulseBlock0Clause("is-goal-alert");
     return;
@@ -4333,34 +5058,63 @@ function handleBlock0ExecuteClick() {
 }
 
 function completeBlock1ClauseIfReady() {
-  var questions = getPuzzleQuestions("block1");
-  var currentQuestion = getPuzzleCurrentQuestion("block1");
+  completeSequentialBlockClauseIfReady("block1");
+}
+
+function completeSequentialBlockClauseIfReady(prefix) {
+  var spec = getPuzzleSpec(prefix);
+  var questions = getPuzzleQuestions(prefix);
+  var currentQuestion = getPuzzleCurrentQuestion(prefix);
   var expectedAnswer = currentQuestion ? String(currentQuestion.answer || "") : "";
-  if (state.block1Completed) {
+  if (state[prefix + "Completed"]) {
     return;
   }
   if (
-    !state.block1ClauseVisible ||
+    !state[prefix + "ClauseVisible"] ||
     questions.length === 0 ||
-    state.block1QuestionIndex !== questions.length - 1 ||
+    state[prefix + "QuestionIndex"] !== questions.length - 1 ||
     !expectedAnswer ||
-    state.block1PurposeValue !== expectedAnswer
+    state[prefix + "PurposeValue"] !== expectedAnswer
   ) {
     return;
   }
 
-  completeBlock1Progress(state, 36);
-  emitStateEvent(RUNTIME_TRANSITION_EVENT.BLOCK1_COMPLETED, null, {
-    integrity: state.block1Integrity,
+  var number = getSequentialBlockNumber(prefix);
+  var completedIntegrity = number === SEQUENTIAL_BLOCK_SPECS.length ? 100 : Math.min(99, 20 + number * 16);
+  completeSequentialBlockProgress(state, prefix, completedIntegrity);
+  emitStateEvent(prefix + ".completed", null, {
+    integrity: state[prefix + "Integrity"],
   });
   logRestored(buildRestoredStampLine());
-  logSuccess("복구 완료: block-1");
-  BLOCK1_SPEC.clause.outputText.forEach(function writeClauseLine(line) {
+  logSuccess("복구 완료: block-" + number);
+  spec.clause.outputText.forEach(function writeClauseLine(line) {
     logInfo(line);
   });
+  syncBlock0Fs();
+  if (number === SEQUENTIAL_BLOCK_SPECS.length) {
+    completeGameSequence();
+  } else {
+    logSystem("다음 복구 디렉터리 준비됨: block-" + (number + 1));
+  }
   renderInvestigationPanel();
   renderBlock0Panel();
   clearPuzzleIdleHint();
+}
+
+function completeGameSequence() {
+  if (state.gameCompleted) {
+    return;
+  }
+  state.gameCompleted = true;
+  state.phase = FLOW_PHASE.ENDED;
+  state.finalOutputDownloaded = false;
+  logRestored("[FINAL OUTPUT RECOVERED]");
+  logSuccess(getFinalOutputMemorySpec(BLOCK_SPECS[5]).fileName + ": READY");
+  logSystem("local transfer required.");
+  emitStateEvent("game.completed", null, {
+    finalBlock: "block5",
+    integrity: 100,
+  });
 }
 
 /** Clause 완료 조건을 검사하고 복원 문장/후속 로그를 연다. */

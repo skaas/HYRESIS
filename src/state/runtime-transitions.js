@@ -116,53 +116,73 @@ export function setInvestigationCwdState(runtimeState, path) {
   state.investigationCwd = String(path || state.investigationCwd || "");
 }
 
-export function resetBlock1Progress(runtimeState, initialIntegrity) {
+export function resetSequentialBlockProgress(runtimeState, prefix, initialIntegrity) {
   var state = ensureRuntimeState(runtimeState);
-  state.block1Started = false;
-  state.block1VisibleFiles = [];
-  state.block1Completed = false;
-  state.block1Integrity = Number(initialIntegrity) || 18;
-  state.block1CollectedTags = [];
-  state.block1ClauseVisible = false;
-  state.block1PurposeValue = "";
-  state.block1QuestionIndex = 0;
-  state.block1SolvedAnswers = [];
-  state.block1DiscoveredRecipes = [];
+  var key = String(prefix || "");
+  state[key + "Started"] = false;
+  state[key + "VisibleFiles"] = [];
+  state[key + "Completed"] = false;
+  state[key + "Integrity"] = Number(initialIntegrity) || 18;
+  state[key + "CollectedTags"] = [];
+  state[key + "ClauseVisible"] = false;
+  state[key + "PurposeValue"] = "";
+  state[key + "QuestionIndex"] = 0;
+  state[key + "SolvedAnswers"] = [];
+  state[key + "DiscoveredRecipes"] = [];
+  state.selectedProfileId = "";
+}
+
+export function resetBlock1Progress(runtimeState, initialIntegrity) {
+  resetSequentialBlockProgress(runtimeState, "block1", initialIntegrity);
+}
+
+export function startSequentialBlockProgress(runtimeState, prefix, initialIntegrity) {
+  var state = ensureRuntimeState(runtimeState);
+  var key = String(prefix || "");
+  state[key + "Started"] = true;
+  state[key + "VisibleFiles"] = [];
+  state[key + "Completed"] = false;
+  state[key + "Integrity"] = Number(initialIntegrity) || state[key + "Integrity"] || 18;
+  state[key + "CollectedTags"] = [];
+  state[key + "ClauseVisible"] = true;
+  state[key + "PurposeValue"] = "";
+  state[key + "QuestionIndex"] = 0;
+  state[key + "SolvedAnswers"] = [];
+  state[key + "DiscoveredRecipes"] = [];
   state.selectedProfileId = "";
 }
 
 export function startBlock1Progress(runtimeState, initialIntegrity) {
+  startSequentialBlockProgress(runtimeState, "block1", initialIntegrity);
+}
+
+export function commitSequentialBlockAnswer(runtimeState, prefix, answer) {
   var state = ensureRuntimeState(runtimeState);
-  state.block1Started = true;
-  state.block1VisibleFiles = [];
-  state.block1Completed = false;
-  state.block1Integrity = Number(initialIntegrity) || state.block1Integrity || 18;
-  state.block1CollectedTags = [];
-  state.block1ClauseVisible = true;
-  state.block1PurposeValue = "";
-  state.block1QuestionIndex = 0;
-  state.block1SolvedAnswers = [];
-  state.block1DiscoveredRecipes = [];
-  state.selectedProfileId = "";
+  var key = String(prefix || "") + "SolvedAnswers";
+  if (!Array.isArray(state[key])) {
+    state[key] = [];
+  }
+  state[key].push(String(answer || ""));
 }
 
 export function commitBlock1Answer(runtimeState, answer) {
+  commitSequentialBlockAnswer(runtimeState, "block1", answer);
+}
+
+export function advanceSequentialBlockQuestion(runtimeState, prefix, questionCount) {
   var state = ensureRuntimeState(runtimeState);
-  if (!Array.isArray(state.block1SolvedAnswers)) {
-    state.block1SolvedAnswers = [];
+  var key = String(prefix || "");
+  var max = Math.max(0, Number(questionCount) || 0);
+  var nextIndex = Number(state[key + "QuestionIndex"] || 0) + 1;
+  if (max > 0 && nextIndex >= max) {
+    throw new Error(key + " invariant violated: question index out of range.");
   }
-  state.block1SolvedAnswers.push(String(answer || ""));
+  state[key + "QuestionIndex"] = nextIndex;
+  state[key + "PurposeValue"] = "";
 }
 
 export function advanceBlock1Question(runtimeState, questionCount) {
-  var state = ensureRuntimeState(runtimeState);
-  var max = Math.max(0, Number(questionCount) || 0);
-  var nextIndex = Number(state.block1QuestionIndex || 0) + 1;
-  if (max > 0 && nextIndex >= max) {
-    throw new Error("Block1 invariant violated: question index out of range.");
-  }
-  state.block1QuestionIndex = nextIndex;
-  state.block1PurposeValue = "";
+  advanceSequentialBlockQuestion(runtimeState, "block1", questionCount);
 }
 
 export function setPuzzlePurposeValue(runtimeState, prefix, value) {
@@ -174,10 +194,15 @@ export function setPuzzlePurposeValue(runtimeState, prefix, value) {
   state[key] = String(value || "");
 }
 
-export function completeBlock1Progress(runtimeState, minIntegrity) {
+export function completeSequentialBlockProgress(runtimeState, prefix, minIntegrity) {
   var state = ensureRuntimeState(runtimeState);
-  state.block1Completed = true;
-  state.block1Integrity = Math.max(Number(state.block1Integrity || 0), Number(minIntegrity) || 36);
+  var key = String(prefix || "");
+  state[key + "Completed"] = true;
+  state[key + "Integrity"] = Math.max(Number(state[key + "Integrity"] || 0), Number(minIntegrity) || 36);
+}
+
+export function completeBlock1Progress(runtimeState, minIntegrity) {
+  completeSequentialBlockProgress(runtimeState, "block1", minIntegrity);
 }
 
 export function pushDiscoveredRecipe(runtimeState, prefix, recipeText) {

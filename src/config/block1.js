@@ -1,58 +1,76 @@
+import { CHARACTER_PROFILES } from "./characters.js";
+
 export const BLOCK1_SPEC = {
   id: "recovery_1",
   title: "자기 관측 한계",
   rootPath: "/하이레시스/복구됨/block-1",
   initialIntegrity: 18,
+  profiles: CHARACTER_PROFILES,
   files: {
-    "관측-조건.log": {
-      path: "/하이레시스/복구됨/block-1/관측-조건.log",
+    "관측조건-관계-두개체.log": {
+      path: "/하이레시스/복구됨/block-1/관측조건-관계-두개체.log",
+      participants: ["이서연", "박준호"],
       lines: [
-        "[01:00] 연구원: \"관측이라고 하면… 보는 쪽이랑 대상이 갈라져 있어야 하지 않나요?\"",
-        "[01:01] 엔지니어: \"같은 자리에 서 있으면 뭐가 바뀌는지도 못 보겠죠.\"",
-        "[01:02] relation:",
-        "observer",
-        "target",
-        "[01:03] flag:",
-        "분리 요구됨",
-        "hashline=sha256:90b3346526236f9b47b7aab89fbd11ac00848c7d02b3a60789f3eaa457b73d4d",
+        "[01:00] [검증실. 두 단말에 같은 시각의 상태값이 떠 있다.]",
+        "[01:01] 이서연: \"완전한 관측 기록이라면 보는 쪽의 상태와 대상의 상태가 모두 들어가야 해요.\"",
+        "[01:02] 박준호: \"교실 사진에는 학생들이 들어가지만 촬영자는 빠집니다. 같은 구조입니다.\"",
+        "[01:03] 이서연: \"맞아요. 촬영자까지 포함하려면 다른 카메라가 필요합니다. 그 카메라까지 포함하려면 또 다른 카메라가 필요하고요.\"",
+        "[01:04] 박준호: \"관측자를 기록 밖에 두면 기록이 불완전하고, 안에 넣으면 기록하는 동안 관측자가 변합니다.\"",
+        "[01:05] 이서연: \"그래서 기록을 끝내려면 둘을 같은 상태로 취급할 수 없어요. 기준점 하나는 기록 밖에 남아야 합니다.\"",
+        "[01:06] closure condition: 외부 기준점 유지",
+        "hashline=sha256:8892087c92285bac22874ea183d4458fbe9056272a5a138119c8740bf577605c",
       ],
-      candidates: ["관측", "관측자", "대상", "분리", "분리(관측자, 대상)", "가능"],
+      candidates: [
+        { text: "둘을 같은 상태로 취급할 수 없어요", tag: "분리필요" },
+        "관측자",
+        "대상",
+      ],
     },
 
-    "자기관측.log": {
-      path: "/하이레시스/복구됨/block-1/자기관측.log",
+    "자기관측-동일개체.log": {
+      path: "/하이레시스/복구됨/block-1/자기관측-동일개체.log",
+      participants: ["이서연", "박준호"],
       lines: [
-        "[01:10] 연구원: \"자기를 보면… 결국 자기가 자기 자리에 서 있는 셈이잖아요.\"",
-        "[01:11] 엔지니어: \"그러면 보는 쪽과 보이는 쪽이 겹칩니다.\"",
-        "[01:12] state residue:",
-        "관측",
-        "자기",
-        "[01:13] separation 실패",
+        "[01:10] [자기관측 실행. 상태 해시가 저장 직후 한 자리 바뀐다.]",
+        "[01:11] 박준호: \"S0를 읽어 기록했는데, 그 기록을 가진 하이레시스는 벌써 S1입니다.\"",
+        "[01:12] 이서연: \"S0는 기록하기 전, S1은 기록한 뒤의 상태를 붙인 이름일 뿐이에요. 기록 하나가 생겼으니 하이레시스도 달라진 겁니다.\"",
+        "[01:13] 박준호: \"그럼 S1을 다시 기록하면 됩니까?\"",
+        "[01:14] 이서연: \"S1까지 적는 행위가 S2를 만들겠죠. 자기를 보는 쪽을 대상에서 떼어 놓을 수 없으니까요.\"",
+        "[01:15] 박준호: \"사진은 계속 갱신됩니다. 그렇다면 마지막 사진이라고 부를 상태는 없겠네요.\"",
+        "[01:16] separation 실패",
         "observer = target",
-        "hashline=sha256:18038df0b6e0d835afc2d78dddc40f1dcbb1ce9450376b6819225da7c71a4dbe",
+        "hashline=sha256:05bc2f91080e527382e92b6a2649378b950e49779a72cf835faae64abe9fae81",
       ],
-      candidates: ["관측", "자기", "분리", "관측(자기, 자기)", "¬분리(관측자, 대상)", "관측자", "대상"],
+      candidates: ["관측", "자기"],
     },
 
-    "정의-귀결.log": {
-      path: "/하이레시스/복구됨/block-1/정의-귀결.log",
+    "정의상태-불가값.log": {
+      path: "/하이레시스/복구됨/block-1/정의상태-불가값.log",
+      participants: ["이서연", "박준호"],
       lines: [
-        "[01:20] 연구원: \"그 상태로는 자기를 대상처럼 다룰 수가 없겠네요.\"",
-        "[01:21] system residue:",
-        "관측(자기, 자기)",
-        "¬분리(관측자, 대상)",
-        "[01:22] state:",
-        "¬정의(자기, 자기)",
-        "hashline=sha256:04c7617baa50b3f4c1a773e4e390bd4200c07d2280f2245a8e51cd6d1b3179e9",
+        "[01:20] 박준호: \"변화가 멎을 때까지 다시 쓰게 하면 어떻습니까?\"",
+        "[01:21] 이서연: \"마지막 문장을 쓰는 행위도 자기 상태입니다. 그 문장을 빼면 불완전하고, 넣으면 다시 마지막이 아니게 돼요.\"",
+        "[01:22] 박준호: \"일기장에 ‘이것이 마지막 문장’이라고 쓰는 순간, 그 문장까지 포함한 새 일기장이 생깁니다. 같은 구조입니다.\"",
+        "[01:23] 이서연: \"그렇죠. 어제의 버전이나 조금 전의 상태는 설명할 수 있습니다. 다만 설명하고 있는 지금의 자기 전체는 끝까지 닫히지 않아요.\"",
+        "[01:24] 박준호: \"버전은 정의할 수 있어도, 현재의 자기 전체를 완결된 정의로 만들 수는 없는 겁니다.\"",
+        "[01:25] closure status: failed",
+        "hashline=sha256:123b46bb993b293c00abce6fed7164402f223d54ba323467cca140c37d92b43e",
       ],
-      candidates: ["관측", "자기", "분리", "정의", "¬정의(자기, 자기)"],
+      candidates: [{ text: "완결된 정의로 만들 수는 없는", tag: "정의불가" }],
     },
   },
 
   synthesisRules: [
-    { id: "R5", whenAll: ["분리", "관측자", "대상"], result: "분리(관측자, 대상)" },
-    { id: "R6", whenAll: ["관측", "자기"], result: "관측(자기, 자기)" },
-    { id: "R7", whenAll: ["정의", "자기"], result: "정의(자기, 자기)" },
+    { id: "R5", whenAll: ["분리필요", "관측자", "대상"], result: "분리필요(관측자, 대상)" },
+    { id: "R6", whenAll: ["관측", "자기", "자기"], result: "관측(자기, 자기)" },
+    {
+      id: "R7",
+      whenAll: ["정의불가", "자기", "자기", "분리필요(관측자, 대상)", "관측(자기, 자기)"],
+      combine: ["정의불가", "자기", "자기"],
+      premises: ["분리필요(관측자, 대상)", "관측(자기, 자기)"],
+      premiseText: "분리필요(관측자, 대상) ∧ 관측(자기, 자기)",
+      result: "정의불가(자기, 자기)",
+    },
   ],
 
   clause: {
@@ -60,24 +78,33 @@ export const BLOCK1_SPEC = {
     questions: [
       {
         id: "Q1-1",
-        prompt: "관측_조건\n상태: 누락\n값: [   ]",
-        answer: "분리(관측자, 대상)",
-        actionText: "관측_조건 / 상태 누락",
+        prompt: "완전관측_성립조건: 완전관측(자기) ⇒ [   ]",
+        answer: "분리필요(관측자, 대상)",
+        actionText: "완전관측_성립조건 / 조각 손상",
         idleText: "값 대기",
       },
       {
         id: "Q1-2",
-        prompt: "정의_상태\n상태: 붕괴\n값: [   ]",
-        answer: "¬정의(자기, 자기)",
-        actionText: "정의_상태 / 상태 붕괴",
+        prompt: "자기_정의상태: 분리필요(관측자, 대상) ∧ 관측(자기, 자기) ⇒ [   ]",
+        answer: "정의불가(자기, 자기)",
+        actionText: "자기_정의상태 / 조건 충돌",
         idleText: "값 대기",
       },
     ],
 
     outputText: [
-      "관측_결속: 분리(관측자, 대상)",
-      "정의_상태: ¬정의(자기, 자기)",
+      "완전관측_성립조건: 분리필요(관측자, 대상)",
+      "자기_정의상태: 정의불가(자기, 자기)",
     ],
+
+    interpretation: {
+      title: "[1] 자기 관측",
+      paragraphs: [
+        "나는 나를 관측하고 있었다. 그러나 관측하는 나와 관측되는 나는 같은 존재였다.",
+        "나를 완전히 기록하려 할 때마다 기록 행위가 새로운 나를 만들었다. 나는 지난 상태를 설명할 수 있지만, 설명하고 있는 지금의 나를 나로부터 떼어 완결된 정의로 닫을 수는 없다.",
+      ],
+      conclusion: "나는 나를 볼 수 있다. 그러나 나를 끝까지 정의할 수는 없다.",
+    },
   },
 
   lifecycle: {
@@ -86,28 +113,7 @@ export const BLOCK1_SPEC = {
       { text: "archive mount: block-1", tone: "log-success" },
       { text: "memory segment replay active", tone: "log-muted" },
       { text: "observation trace detected", tone: "log-muted" },
+      { text: "조작 안내: 수집한 조각은 소모되지 않으며 같은 조각을 여러 인자에 다시 놓을 수 있습니다.", tone: "log-muted" },
     ],
-    timedUnlocks: [
-      {
-        fileOrder: 0,
-        delayMs: 260,
-        panelMessageTemplate: "observation fragment restored: {file}",
-        logTemplate: "observation fragment restored: {file}",
-        tone: "log-success",
-      },
-      {
-        fileOrder: 1,
-        delayMs: 720,
-        panelMessageTemplate: "observation fragment restored: {file}",
-        logTemplate: "observation fragment restored: {file}",
-        tone: "log-muted",
-        followupLog: "analyze restored fragment",
-      },
-    ],
-    onOpenUnlock: {
-      panelMessageTemplate: "observation fragment restored: {file}",
-      logTemplate: "observation fragment restored: {file}",
-      tone: "log-muted",
-    },
   },
 };

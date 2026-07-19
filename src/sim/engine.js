@@ -40,6 +40,7 @@ export function createSimulationEngine(options) {
   var nextTimerId = 1;
   var nextSequence = 1;
   var eventQueue = [];
+  var cancelledTimerIds = {};
 
   function getSnapshot() {
     return snapshotBuilder(sharedState, now);
@@ -87,6 +88,7 @@ export function createSimulationEngine(options) {
 
   function clearScheduled(timerId) {
     var id = Number(timerId);
+    cancelledTimerIds[id] = true;
     queue = queue.filter(function keepActive(timer) {
       return timer.id !== id;
     });
@@ -116,15 +118,14 @@ export function createSimulationEngine(options) {
       });
 
       now = nextTimer.dueTime;
-      if (!nextTimer.cancelled && typeof nextTimer.callback === "function") {
+      if (!cancelledTimerIds[nextTimer.id] && typeof nextTimer.callback === "function") {
         nextTimer.callback();
       }
 
-      if (!nextTimer.cancelled && nextTimer.intervalMs != null) {
-        scheduleInternal(nextTimer.callback, nextTimer.intervalMs, {
-          intervalMs: nextTimer.intervalMs,
-          meta: nextTimer.meta,
-        });
+      if (!cancelledTimerIds[nextTimer.id] && nextTimer.intervalMs != null) {
+        nextTimer.dueTime = now + nextTimer.intervalMs;
+        nextTimer.sequence = nextSequence++;
+        queue.push(nextTimer);
       }
 
       guard += 1;
