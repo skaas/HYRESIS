@@ -18,6 +18,17 @@ export function getTagHead(tag) {
 }
 
 /**
+ * 플레이어가 합성 도크에 직접 놓는 재료만 반환한다.
+ * `whenAll`은 추론 전제까지 포함할 수 있고, `combine`은 실제 연산자/인자만 담는다.
+ */
+export function getRuleFusionMaterials(rule) {
+  if (rule && Array.isArray(rule.combine) && rule.combine.length > 0) {
+    return rule.combine.slice();
+  }
+  return rule && Array.isArray(rule.whenAll) ? rule.whenAll.slice() : [];
+}
+
+/**
  * 명시적 조합 규칙에서 현재까지 사용한 재료를 제외한 유효 후보를 계산한다.
  * 규칙의 재료 순서는 의미가 없지만 같은 재료가 여러 번 나오면 개수는 보존한다.
  */
@@ -29,7 +40,7 @@ export function getExplicitFusionCandidates(rules, operatorTag, filledArgs) {
   var candidates = [];
 
   safeRules.forEach(function inspectRule(rule) {
-    var materials = rule && Array.isArray(rule.whenAll) ? rule.whenAll.slice() : [];
+    var materials = getRuleFusionMaterials(rule);
     var operatorIndex = materials.indexOf(operator);
     var compatible = true;
     if (!rule || getTagHead(rule.result) !== operatorHead || operatorIndex === -1) {
@@ -56,6 +67,70 @@ export function getExplicitFusionCandidates(rules, operatorTag, filledArgs) {
   });
 
   return { matched: matched, candidates: candidates };
+}
+
+/**
+ * 현재 블록에 선언된 레시피만 대상으로 합성 결과를 계산한다.
+ * `matchedOperator`는 해당 연산자가 명시 레시피의 관할인지 나타낸다.
+ * 관할 연산자의 잘못된 재료 조합은 일반 타입 합성으로 우회하면 안 된다.
+ */
+export function resolveExplicitSynthesis(rules, selected, inventory) {
+  var safeRules = Array.isArray(rules) ? rules : [];
+  var picked = Array.isArray(selected) ? selected.slice() : [];
+  var availableTags = Array.isArray(inventory) ? inventory : [];
+  var operator = String(picked[0] || "");
+  var operatorHead = getTagHead(operator);
+  var matchedOperator = false;
+  var i = 0;
+
+  while (i < safeRules.length) {
+    var rule = safeRules[i];
+    var required = getRuleFusionMaterials(rule);
+    var isOperatorRule = Boolean(
+      rule &&
+      operator &&
+      getTagHead(rule.result) === operatorHead &&
+      required.indexOf(operator) !== -1
+    );
+
+    if (isOperatorRule) {
+      var remaining = picked.slice();
+      var sameMaterials = required.length === picked.length && required.every(function consumeRequired(tag) {
+        var selectedIndex = remaining.indexOf(tag);
+        if (selectedIndex === -1) {
+          return false;
+        }
+        remaining.splice(selectedIndex, 1);
+        return true;
+      });
+      matchedOperator = true;
+
+      if (sameMaterials) {
+        var premises = Array.isArray(rule.premises) ? rule.premises : [];
+        var missingPremises = premises.filter(function findMissingPremise(tag) {
+          return availableTags.indexOf(tag) === -1;
+        });
+        if (missingPremises.length > 0) {
+          return {
+            matchedOperator: true,
+            result: { resultTag: "", missingPremises: missingPremises },
+          };
+        }
+        return {
+          matchedOperator: true,
+          result: {
+            resultTag: rule.result,
+            recipeText: premises.length > 0
+              ? "[INFER] " + String(rule.premiseText || premises.join(" ∧ ")) + " ⇒ " + rule.result
+              : required.join(" + ") + " -> " + rule.result,
+          },
+        };
+      }
+    }
+    i += 1;
+  }
+
+  return { matchedOperator: matchedOperator, result: null };
 }
 
 /** 괄호식 합성 태그 여부를 판정한다. */

@@ -1071,6 +1071,85 @@ button.preview-dialogue-speaker.is-active {
   outline: none;
 }
 
+.block0-fusion-inference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 1px solid rgba(92, 127, 141, 0.34);
+  background: rgba(9, 20, 25, 0.62);
+}
+
+.block0-fusion-inference-side {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.block0-fusion-inference-label,
+.block0-fusion-inference-state {
+  color: #78939e;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.block0-fusion-inference-formula {
+  color: #bdd0d7;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.block0-fusion-inference-arrow {
+  color: #7895a2;
+  font-size: 16px;
+}
+
+.block0-fusion-inference.is-satisfied {
+  border-color: rgba(90, 162, 134, 0.48);
+}
+
+.block0-fusion-inference.is-satisfied .block0-fusion-inference-state {
+  color: #7fc39f;
+}
+
+.block0-fusion-inference.is-missing .block0-fusion-inference-state {
+  color: #c08b73;
+}
+
+.block0-fusion-inference.is-construction {
+  grid-template-columns: minmax(0, 1fr);
+  border-color: rgba(92, 127, 141, 0.26);
+}
+
+.block0-fusion-assist {
+  padding: 6px 8px;
+  border-left: 2px solid rgba(126, 156, 169, 0.45);
+  color: #8ea6af;
+  background: rgba(13, 27, 33, 0.46);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.block0-fusion-assist.is-level-2 {
+  border-left-color: rgba(116, 187, 151, 0.65);
+  color: #a9cdbb;
+}
+
+@media (max-width: 620px) {
+  .block0-fusion-inference {
+    grid-template-columns: 1fr;
+  }
+
+  .block0-fusion-inference-arrow {
+    transform: rotate(90deg);
+    justify-self: start;
+  }
+}
+
 .block0-fusion-slots {
   display: flex;
   flex-wrap: wrap;
@@ -1262,27 +1341,6 @@ button.preview-dialogue-speaker.is-active {
 .block0-tag-btn.collected.is-dragging {
   opacity: 0.45;
   cursor: grabbing;
-}
-
-.preview-residue-tray {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 2px;
-  padding: 9px;
-  border-top: 1px dashed #31505a;
-  background: rgba(18, 39, 45, 0.42);
-}
-
-.preview-residue-label {
-  flex-basis: 100%;
-  color: #738e98;
-  font-size: 9px;
-  letter-spacing: 0.08em;
-}
-
-.preview-residue-token {
-  padding: 3px 7px;
 }
 
 .block0-tag-btn.collected.is-selected {
@@ -1701,6 +1759,125 @@ button.preview-dialogue-speaker.is-active {
   font-weight: 620;
 }
 
+.final-output-recovery {
+  display: grid;
+  gap: 16px;
+  border: 1px solid rgba(112, 196, 157, 0.42);
+  background:
+    linear-gradient(145deg, rgba(28, 54, 45, 0.42), rgba(8, 15, 14, 0.94) 58%),
+    #080e0d;
+  padding: clamp(18px, 3vw, 30px);
+  box-shadow: inset 0 1px 0 rgba(208, 239, 225, 0.05);
+}
+
+.final-output-recovery.is-transferred {
+  border-color: rgba(112, 132, 124, 0.35);
+  background: #090f0e;
+}
+
+.final-output-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8fc9ac;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.final-output-recovery.is-transferred .final-output-status {
+  color: #83958e;
+}
+
+.final-output-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #70c49d;
+  box-shadow: 0 0 12px rgba(112, 196, 157, 0.7);
+}
+
+.final-output-recovery.is-transferred .final-output-status-dot {
+  background: #697a73;
+  box-shadow: none;
+}
+
+.final-output-file {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid rgba(91, 131, 115, 0.34);
+  background: rgba(4, 10, 9, 0.6);
+}
+
+.final-output-file-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(112, 196, 157, 0.5);
+  color: #8fc9ac;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.final-output-file-copy {
+  min-width: 0;
+}
+
+.final-output-file-name {
+  margin: 0;
+  color: #e1ede8;
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+  font-size: clamp(15px, 2vw, 18px);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.final-output-file-meta {
+  margin: 5px 0 0;
+  color: #71857d;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.final-output-help {
+  margin: 0;
+  color: #9aada6;
+  font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.final-output-download {
+  justify-self: start;
+  border: 1px solid rgba(112, 196, 157, 0.62);
+  background: rgba(67, 127, 101, 0.22);
+  color: #d7e9e1;
+  padding: 10px 16px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.final-output-download:hover,
+.final-output-download:focus-visible {
+  border-color: #8bd0af;
+  background: rgba(74, 143, 113, 0.32);
+  outline: none;
+}
+
+.final-output-recovery.is-transferred .final-output-download {
+  border-color: rgba(117, 139, 130, 0.45);
+  background: transparent;
+  color: #99aaa3;
+}
+
 .chapter-interpretation-logic {
   border-top: 1px solid rgba(72, 111, 98, 0.3);
   color: #90a9a0;
@@ -1764,8 +1941,60 @@ button.preview-dialogue-speaker.is-active {
   min-width: 0;
 }
 
+.block0-sequential-clause {
+  display: grid;
+  gap: 12px;
+}
+
+.block0-sequential-clause .block0-clause-field {
+  padding: 12px 14px;
+  border: 1px solid rgba(83, 116, 129, 0.34);
+  background: rgba(8, 18, 24, 0.46);
+}
+
+.block0-clause-field-stage {
+  color: #7f98a2;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.block0-clause-field.is-active {
+  border-color: rgba(91, 157, 131, 0.58);
+  background: rgba(11, 28, 24, 0.54);
+}
+
+.block0-clause-field.is-active .block0-clause-field-stage {
+  color: #89c9aa;
+}
+
+.block0-clause-field.is-pending {
+  opacity: 0.68;
+}
+
+.block0-clause-field.is-resolved {
+  opacity: 0.86;
+}
+
+.block0-clause-field.is-resolved .block0-clause-field-stage {
+  color: #77b897;
+}
+
+.block0-clause-field.is-pending .block0-slot:disabled {
+  opacity: 0.72;
+}
+
+.block0-clause-field.is-resolved .block0-slot:disabled {
+  opacity: 1;
+}
+
 .block0-clause-field.equation {
   gap: 0;
+}
+
+.block0-sequential-clause .block0-clause-field.equation {
+  gap: 8px;
 }
 
 .block0-clause-equation {

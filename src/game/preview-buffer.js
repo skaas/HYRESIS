@@ -194,34 +194,6 @@ function renderPreviewLineWithLinks(container, line, candidates, sourcePath, col
   return matchedTags;
 }
 
-function renderUnmatchedPreviewCandidates(container, candidates, matchedTags, sourcePath, collectedTags) {
-  var unmatched = (candidates || []).map(normalizePreviewCandidate).filter(function keepUnmatched(candidate) {
-    return candidate.tag && !matchedTags[candidate.tag];
-  });
-  if (!unmatched.length) {
-    return;
-  }
-  var tray = document.createElement("div");
-  var label = document.createElement("div");
-  tray.className = "preview-residue-tray";
-  label.className = "preview-residue-label";
-  label.textContent = "UNRESOLVED STATE RESIDUE";
-  tray.appendChild(label);
-  unmatched.forEach(function appendResidue(candidate) {
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "preview-tag-link preview-residue-token";
-    button.dataset.tag = candidate.tag;
-    button.dataset.path = sourcePath || "";
-    button.textContent = candidate.tag;
-    if ((collectedTags || []).indexOf(candidate.tag) !== -1) {
-      button.classList.add("is-collected");
-    }
-    tray.appendChild(button);
-  });
-  container.appendChild(tray);
-}
-
 /** PREVIEW BUFFER 전체 라인을 태그 링크 포함 형태로 렌더링한다. */
 export function renderPreviewBufferWithTagLinks(options) {
   var container = options && options.container;
@@ -334,8 +306,6 @@ export function renderPreviewBufferWithTagLinks(options) {
     body.appendChild(row);
     lineIndex += 1;
   }
-
-  renderUnmatchedPreviewCandidates(body, candidates, matchedTags, path, collectedTags);
 
   container.appendChild(shell);
 }
