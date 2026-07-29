@@ -142,6 +142,8 @@ export const BLOCK5_SPEC = {
       "entry_coordinate=aligned",
       "projection_mode=human-readable_relation_slice",
       "shape_layers=6/7",
+      "transition_order=restored",
+      "six_layer_chain=linked",
       "layer_7_status=partial_trace_observer_required",
       "",
       "분리(능동추론층, 실행체계)=실행됨",
