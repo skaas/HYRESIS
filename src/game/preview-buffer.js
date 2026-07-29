@@ -1,5 +1,7 @@
 /** PREVIEW BUFFER 렌더러: 후보 태그를 링크 버튼으로 치환해 출력한다. */
 
+import { getTagPlayerGloss } from "../config/tag-glossary.js?v=20260722-semantic-bridge";
+
 function getFileNameFromPath(path) {
   var text = String(path || "");
   var lastSlash = text.lastIndexOf("/");
@@ -178,12 +180,21 @@ function renderPreviewLineWithLinks(container, line, candidates, sourcePath, col
     }
 
     var tagButton = document.createElement("button");
+    var isCollected = (collectedTags || []).indexOf(matchedCandidate.tag) !== -1;
+    var tagGloss = getTagPlayerGloss(matchedCandidate.tag);
     tagButton.type = "button";
     tagButton.className = "preview-tag-link";
     tagButton.dataset.tag = matchedCandidate.tag;
     tagButton.dataset.path = sourcePath || "";
-    tagButton.textContent = matchedCandidate.text;
-    if ((collectedTags || []).indexOf(matchedCandidate.tag) !== -1) {
+    tagButton.appendChild(document.createTextNode(matchedCandidate.text));
+    tagButton.title = "복구 셸 단면으로 추출 · " + matchedCandidate.tag + " · " + tagGloss;
+    tagButton.setAttribute("aria-label", matchedCandidate.text + ", 복구 셸 단면으로 추출. " + matchedCandidate.tag + ", " + tagGloss);
+    if (isCollected) {
+      var mappingNode = document.createElement("span");
+      mappingNode.className = "preview-tag-mapping";
+      mappingNode.textContent = "→ " + matchedCandidate.tag;
+      mappingNode.setAttribute("aria-hidden", "true");
+      tagButton.appendChild(mappingNode);
       tagButton.classList.add("is-collected");
     }
     container.appendChild(tagButton);
@@ -257,7 +268,7 @@ export function renderPreviewBufferWithTagLinks(options) {
 
   metaNode = document.createElement("div");
   metaNode.className = "preview-file-meta";
-  metaNode.textContent = "restored read-only  |  lines " + String(safeLines.length);
+  metaNode.textContent = String(safeLines.length) + "줄 · 읽기 전용";
 
   toolbar.appendChild(titleNode);
   if (headerParts.length > 0) {

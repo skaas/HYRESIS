@@ -121,7 +121,7 @@ export function resolveExplicitSynthesis(rules, selected, inventory) {
           result: {
             resultTag: rule.result,
             recipeText: premises.length > 0
-              ? "[INFER] " + String(rule.premiseText || premises.join(" ∧ ")) + " ⇒ " + rule.result
+              ? "[INFER] 조건: " + premises.join(" 그리고 ") + " | 결과: " + rule.result
               : required.join(" + ") + " -> " + rule.result,
           },
         };
@@ -195,7 +195,7 @@ function formatCompositeTag(operatorTag, args) {
   return String(operatorTag || "") + "(" + safeArgs.join(", ") + ")";
 }
 
-/** 단일 인자 개념 태그의 내부 인자를 반환한다. 예: 금지(해침(인간)) -> 해침(인간) */
+/** 단일 인자 개념 태그의 내부 인자를 반환한다. 예: 허용(판단(인간)) -> 판단(인간) */
 function unwrapSingleConceptArg(tag) {
   var text = String(tag || "");
   var openIdx = text.indexOf("(");

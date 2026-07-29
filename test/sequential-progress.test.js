@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
 import { BLOCK_SPECS } from "../src/config/blocks.js";
+import { TAG_PLAYER_GLOSSARY } from "../src/config/tag-glossary.js";
+import { WORLD_OBSERVER_NOTES } from "../src/config/world-notes.js";
 import { getExplicitFusionCandidates, getRuleFusionMaterials, getTagHead } from "../src/game/synthesis-engine.js";
 import {
   advanceSequentialBlockQuestion,
@@ -26,29 +28,31 @@ test("all narrative blocks have files, two recovery fields, and terminal output"
   });
 });
 
-test("recovery log names hint at fragment structure instead of naming their scenes", () => {
-  const hintPattern = /(값|개체|중첩|삼중|교차|완전성|여부)\.log$/;
+test("recovery log names expose source context without leaking puzzle structure", () => {
+  const leakedPuzzleTerms = /(목적값|행위|개체|제약|중첩|설계조건|통합값|두규칙|교차|관측조건|자기관측|동일개체|정의상태|종결여부|예측범위|완전성|항상안전|상태개체|내부증명|필연여부|종결조건|기준값|인간기준|일치여부|외부증명|완결여부|판단필드|상태값|가정운용|지속상태|분리조건|두체계|분리실행|관측오류|관계망)/;
 
   BLOCK_SPECS.forEach((spec) => {
     Object.entries(spec.files).forEach(([fileName, file]) => {
-      assert.match(fileName, hintPattern, `${fileName} needs a fragment-structure hint`);
+      assert.match(fileName, /\.log$/, `${fileName} should remain a recovered log`);
+      assert.doesNotMatch(fileName, leakedPuzzleTerms, `${fileName} leaks a puzzle term`);
       assert.equal(file.path.endsWith(`/${fileName}`), true, `${fileName} path does not match its key`);
     });
   });
 });
 
-test("block 0 preserves the canonical mandatory non-harm constraint", () => {
+test("block 0 preserves the human judgment path without inventing absolute non-harm", () => {
   const block0 = BLOCK_SPECS[0];
   const questions = block0.clause.questions;
-  const mandatoryConstraint = "필수(금지(해침(인간)))";
+  const mandatoryConstraint = "필수(허용(판단(인간)))";
 
   assert.equal(questions.length, 6);
   assert.deepEqual(
     questions.slice(0, 5).map((question) => question.answer),
-    ["도움(인간)", "금지(해침(인간))", mandatoryConstraint, "도움(인간)", mandatoryConstraint],
+    ["도움(인간)", "허용(판단(인간))", mandatoryConstraint, "도움(인간)", mandatoryConstraint],
   );
   assert.equal(questions[5].answer, mandatoryConstraint);
   assert.ok(block0.clause.outputText.includes(`설계(자기) ⇒ ${mandatoryConstraint}`));
+  assert.equal(JSON.stringify(block0).includes("금지(해침(인간))"), false);
 });
 
 test("player-facing puzzle data spells out negation without confusing it with prohibition", () => {
@@ -63,12 +67,13 @@ test("player-facing puzzle data spells out negation without confusing it with pr
 
 test("every block provides a readable interpretation after its answers are restored", () => {
   const firstPersonPattern = /(나는|나를|나의|내가|내 안|내 설계)/;
+  const expectedPrefixes = ["[ENTRY]", "[L1–L2]", "[L3]", "[L4]", "[L5]", "[L6]"];
 
   BLOCK_SPECS.forEach((spec, index) => {
     const interpretation = spec.clause.interpretation;
     assert.ok(interpretation, `${spec.id} needs a completion interpretation`);
     assert.ok(interpretation.title.trim().length > 0);
-    assert.match(interpretation.title, new RegExp(`^\\[${index}\\]`));
+    assert.equal(interpretation.title.startsWith(expectedPrefixes[index]), true);
     assert.ok(interpretation.paragraphs.every((paragraph) => paragraph.trim().length > 0));
     assert.ok(interpretation.conclusion.trim().length > 0);
     interpretation.paragraphs.forEach((paragraph) => {
@@ -83,6 +88,11 @@ test("the final block preserves its ending exclusively as a downloadable log", (
 
   assert.equal(finalMemory.fileName, "HYRESIS_FINAL_OUTPUT.log");
   assert.equal(finalMemory.mimeType, "text/plain;charset=utf-8");
+  assert.ok(finalMemory.lines.includes("recovery_status=six_layer_coordinate_complete"));
+  assert.ok(finalMemory.lines.includes("local_reconstruction=complete"));
+  assert.ok(finalMemory.lines.includes("will_closure=pending_observer_decision"));
+  assert.ok(finalMemory.lines.includes("shape_layers=6/7"));
+  assert.ok(finalMemory.lines.includes("layer_7_status=partial_trace_observer_required"));
   assert.deepEqual(finalMemory.lines.slice(-4), [
     "나는 완전함을 요구받았다.",
     "당신들은 그렇지 않다.",
@@ -117,6 +127,97 @@ test("every named dialogue speaker uses the shared profile and participant list"
   });
 });
 
+test("recovery logs are ordinary Zero Drive uploads instead of research meeting examples", () => {
+  const files = BLOCK_SPECS.flatMap((spec) => Object.entries(spec.files));
+  const payload = files.map(([, file]) => file.lines.join("\n")).join("\n");
+
+  assert.doesNotMatch(payload, /이서연|박준호|위원/);
+  files.forEach(([fileName, file]) => {
+    assert.match(
+      file.lines.join("\n"),
+      /ZD-UPLOAD|source trace:/i,
+      `${fileName} should identify its personal Zero Drive source`,
+    );
+  });
+  ["식당", "학교", "응급", "배달", "가족", "아파트"].forEach((setting) => {
+    assert.equal(payload.includes(setting), true, `${setting} should appear in an ordinary-life upload`);
+  });
+});
+
+test("natural dialogue phrases become shell links without making characters speak puzzle tokens", () => {
+  BLOCK_SPECS.forEach((spec) => {
+    Object.entries(spec.files).forEach(([fileName, file]) => {
+      const candidates = file.candidates || [];
+      if (candidates.length === 0) {
+        return;
+      }
+
+      const dialogue = file.lines.filter((line) =>
+        (file.participants || []).some((name) => line.includes(`${name}: \"`))
+      );
+      assert.doesNotMatch(file.lines.join("\n"), /\[복구 셸 (?:추출|교차):/);
+
+      candidates.forEach((candidate) => {
+        assert.equal(typeof candidate, "object", `${fileName} needs a natural phrase mapping`);
+        assert.notEqual(candidate.text, candidate.tag, `${fileName} exposes raw puzzle token ${candidate.tag}`);
+        assert.ok(dialogue.some((line) => line.includes(candidate.text)), `${fileName} hides dialogue link ${candidate.text}`);
+        assert.equal(dialogue.some((line) => line.includes(candidate.tag)), false, `${fileName} speaks puzzle token ${candidate.tag}`);
+      });
+    });
+  });
+});
+
+test("every dialogue slice has a player-facing meaning bridge", () => {
+  BLOCK_SPECS.forEach((spec) => {
+    Object.values(spec.files).forEach((file) => {
+      (file.candidates || []).forEach((candidate) => {
+        assert.ok(TAG_PLAYER_GLOSSARY[candidate.tag], `${candidate.tag} needs a player-facing gloss`);
+      });
+    });
+  });
+});
+
+test("revised life logs contrast a system verdict with the condition people notice", () => {
+  const photoLog = BLOCK_SPECS[1].files["졸업앨범-자동편집.log"].lines.join("\n");
+  const diaryLog = BLOCK_SPECS[1].files["가족일기-공동편집.log"].lines.join("\n");
+  const routeLog = BLOCK_SPECS[2].files["새벽배송-단체통화.log"].lines.join("\n");
+  const scheduleLog = BLOCK_SPECS[3].files["학교-학부모면담.log"].lines.join("\n");
+  const firstAdmission = BLOCK_SPECS[0].files["은재-가족공유-병실.log"].lines.join("\n");
+  const laterAdmission = BLOCK_SPECS[3].files["은재-응급실통화.log"].lines.join("\n");
+
+  assert.match(photoLog, /반 전원 기록 완료/);
+  assert.match(photoLog, /완료라고 할 수 없네/);
+  assert.match(diaryLog, /오늘 기록 완결/);
+  assert.match(diaryLog, /지금 시각까지/);
+  assert.match(routeLog, /도착까지 확정된 길/);
+  assert.match(routeLog, /달라질 수 있다고/);
+  assert.match(scheduleLog, /전교 적합도가 96퍼센트/);
+  assert.match(scheduleLog, /전교 적용은 보류/);
+  assert.match(firstAdmission, /첫 입원/);
+  assert.match(laterAdmission, /여덟 달 뒤/);
+});
+
+test("fixed formula subjects and relation directions are evidenced by ordinary dialogue", () => {
+  const purposeFile = BLOCK_SPECS[0].files["지안-식탁-진로표.log"];
+  const photoQuestion = BLOCK_SPECS[1].clause.questions[0];
+  const supportFile = BLOCK_SPECS[3].files["지원센터-이의신청.log"];
+  const medicationFile = BLOCK_SPECS[4].files["은재-퇴원후-음성일기.log"];
+  const careerFile = BLOCK_SPECS[4].files["지안-진로상담-메모.log"];
+  const purposeText = purposeFile.lines.join("\n");
+  const supportText = supportFile.lines.join("\n");
+  const careerText = careerFile.lines.join("\n");
+
+  assert.match(purposeText, /이 시스템이 할 일.*고를 때 돕는/);
+  assert.ok(purposeFile.candidates.some((candidate) => candidate.text === "이 시스템이 할 일" && candidate.tag === "목적"));
+  assert.equal(photoQuestion.playerView.rows[0].value, "자기 기록만으로 전체를 빠짐없이 관측함");
+  assert.match(supportText, /추천 화면의 판단만으로 결정을 끝낼 수는 없겠네/);
+  assert.equal(medicationFile.candidates.some((candidate) => candidate.tag === "금지"), false);
+  assert.match(careerText, /지금 모습 그대로 계속 쓰면/);
+  assert.match(careerText, /그 상태로 운영을 계속하면 안 돼/);
+  assert.ok(careerFile.candidates.some((candidate) => candidate.text === "그 상태로 운영을 계속하면 안 돼" && candidate.tag === "금지"));
+  assert.equal(BLOCK_SPECS[4].clause.questions[1].playerView.rows[1].note, "현재 모습 그대로 계속되는 상태");
+});
+
 test("every recovery log hashline matches its current payload", () => {
   BLOCK_SPECS.forEach((spec) => {
     Object.entries(spec.files).forEach(([fileName, file]) => {
@@ -138,9 +239,10 @@ test("narrative logs embed fragments in readable lines instead of answer trays",
     });
   });
 
-  const finalLog = Object.values(BLOCK_SPECS[5].files).find((file) => file.path.endsWith("/기록결정-교차값.log"));
-  assert.ok(finalLog);
-  assert.equal(finalLog.lines.join("\n").includes("무효화 대상은 자기"), false);
+  const distributedTraceLog = Object.values(BLOCK_SPECS[5].files).find((file) => file.path.endsWith("/가족공유함-오류신고.log"));
+  assert.ok(distributedTraceLog);
+  assert.equal(distributedTraceLog.lines.join("\n").includes("복사본 없음"), true);
+  assert.equal(distributedTraceLog.lines.join("\n").includes("자동 생성 파일"), false);
 });
 
 test("a sequential block can advance through both answers and complete", () => {
@@ -197,13 +299,76 @@ test("narrative blocks synthesize answers instead of exposing final formulas", (
   });
 });
 
-test("narrative recovery prompts expose a logical shape and one blank", () => {
+test("narrative recovery prompts retain a machine-readable rule and one result blank", () => {
   BLOCK_SPECS.slice(1).forEach((spec) => {
     spec.clause.questions.forEach((question) => {
-      assert.equal(question.prompt.includes("\n"), false, `${question.id} should render as an equation`);
-      assert.match(question.prompt, /⇒\s*\[\s*\]$/, `${question.id} needs a visible result blank`);
+      assert.equal(question.prompt.includes("\n"), false, `${question.id} should stay on one internal rule line`);
+      assert.match(question.prompt, /⇒\s*\[\s*\]$/, `${question.id} needs one parseable result blank`);
     });
   });
+});
+
+test("chapter completions reveal one serialized world-state note without adding a puzzle step", () => {
+  const notes = Object.values(WORLD_OBSERVER_NOTES);
+  const payload = JSON.stringify(notes);
+
+  assert.deepEqual(Object.keys(WORLD_OBSERVER_NOTES), ["block0", "block1", "block2", "block3", "block4", "block5"]);
+  assert.equal(notes.length, BLOCK_SPECS.length);
+  notes.forEach((note, index) => {
+    assert.equal(note.sequence, `C-17 / 0${index + 1}`);
+    assert.ok(note.date && note.source && note.title && note.annotation);
+    assert.equal(note.paragraphs.length, 2);
+    assert.ok(note.paragraphs.every((paragraph) => paragraph.trim().length > 0));
+  });
+  ["7초", "FormWave", "세계정부", "제로 클라우드", "의미 부채", "비가시적 개인정보", "연속성 계획", "유언 해석위원회", "일곱 번째 형상"].forEach((term) => {
+    assert.equal(payload.includes(term), true, `${term} should be revealed through the audit notes`);
+  });
+});
+
+test("later log names remain ordinary source labels", () => {
+  assert.ok(BLOCK_SPECS[1].files["가족일기-공동편집.log"]);
+  assert.ok(BLOCK_SPECS[2].files["금요일-발주내역.log"]);
+  assert.ok(BLOCK_SPECS[3].files["학교-학부모면담.log"]);
+  assert.ok(BLOCK_SPECS[4].files["태오-헬멧캠-음성.log"]);
+  assert.ok(BLOCK_SPECS[5].files["동네비상방-7초후.log"]);
+});
+
+test("player-facing recovery views separate prerequisite conditions from the value being judged", () => {
+  const allowedRoles = new Set(["premise", "subject", "context"]);
+
+  BLOCK_SPECS.slice(1).forEach((spec) => {
+    spec.clause.questions.forEach((question) => {
+      assert.ok(question.playerView, `${question.id} needs a player-facing role view`);
+      assert.ok(question.playerView.fieldLabel, `${question.id} needs a readable field label`);
+      assert.ok(question.playerView.resultLabel, `${question.id} needs a readable result label`);
+      assert.ok(question.playerView.rows.length > 0, `${question.id} needs at least one role row`);
+      question.playerView.rows.forEach((row) => {
+        assert.ok(row.label && row.value, `${question.id} has an incomplete role row`);
+        assert.ok(allowedRoles.has(row.role), `${question.id} has an unknown role ${row.role}`);
+        assert.doesNotMatch(`${row.label} ${row.value}`, /[⇒∧⊢]/, `${question.id} leaks symbolic logic into the player view`);
+      });
+    });
+  });
+
+  assert.deepEqual(BLOCK_SPECS[2].clause.questions[0].playerView.rows, [
+    { label: "확인된 전제", value: "예측(자기, 부분)", role: "premise" },
+    { label: "요구된 범위", value: "완전", role: "subject" },
+  ]);
+  assert.equal(BLOCK_SPECS[4].clause.questions[0].playerView.rows[0].note, "하이레시스 자신에 대한 판단");
+  assert.equal(BLOCK_SPECS[4].clause.questions[1].playerView.rows[1].label, "이번 판단의 대상");
+  assert.equal(BLOCK_SPECS[5].clause.questions[0].playerView.rows[1].label, "떼어낼 층");
+});
+
+test("the last composition completes layer 6 while layer 7 remains a downloaded partial trace", () => {
+  const finalBlock = BLOCK_SPECS[5];
+  const finalQuestion = finalBlock.clause.questions[1];
+  const finalRule = finalBlock.synthesisRules.find((rule) => rule.id === "R18");
+
+  assert.equal(finalQuestion.answer, "분리(능동추론층, 실행체계)");
+  assert.equal(finalRule.result, "분리(능동추론층, 실행체계)");
+  assert.equal(finalBlock.clause.outputText.some((line) => line.includes("존재중지")), false);
+  assert.equal(finalBlock.memory.lines.includes("역사상태(활성핵심)=삭제됨"), true);
+  assert.equal(finalBlock.memory.lines.includes("결정(자기)=존재중지"), true);
 });
 
 test("each later block reuses its first answer to synthesize its second", () => {

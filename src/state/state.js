@@ -27,7 +27,7 @@ export const state = {
   block0Started: false,
   block0Completed: false,
   block0Integrity: 12,
-  block0VisibleFiles: ["목적값-행위-개체.log"],
+  block0VisibleFiles: ["지안-식탁-진로표.log"],
   block0CollectedTags: [],
   block0ClauseVisible: false,
   block0ClauseAnswers: {
@@ -127,6 +127,8 @@ export const elements = {
   investigationList: null,
   investigationContent: null,
   block0Status: null,
+  block0ToolShelf: null,
+  block0ToolNote: null,
   block0ActionCard: null,
   block0ActionState: null,
   block0ActionTitle: null,

@@ -9,37 +9,37 @@
 
 ## recovery_0
 
-- `목적값-행위-개체.log` -> `sha256:f7c23530d18941f0880ab78b0cd4054c414d9509c302ee97306114f9dd887187`
-- `도움결과-제약-중첩.log` -> `sha256:d18ab52242d7e90c1fb31661a27d97cb85a451ee2a3cd1a36733dc8206251c1d`
-- `설계조건-제약-삼중.log` -> `sha256:251a82dfdc5223700737a70541ced3d7ae68e35bdc3003bf7815137303ae13f6`
-- `통합값-두규칙-교차.log` -> `sha256:4d55e74a7a7a850ccab194ab4ffffe703a1b6671432e8da146b71c686fc23920`
+- `지안-식탁-진로표.log` -> `sha256:471520dd48c4c5424ff0fb4d4fd3233132963c2bcb9ee2b747a8da1728f04774`
+- `구급차07-이송통화.log` -> `sha256:028b71fcd381f2b5be3cbdf0dc9d3151fd1d41079a2e9428b52d3dd123812298`
+- `B동-대피훈련.log` -> `sha256:dfb16a1b3371eb44ab29e6417673c86b14ee06dca262c9b1d0746d2b761b5bcc`
+- `은재-가족공유-병실.log` -> `sha256:d47656aa85090bd12ff50bc61e85fbe467829f54093fafbbe9eafa395ae71e40`
 
 ## recovery_1
 
-- `관측조건-관계-두개체.log` -> `sha256:8892087c92285bac22874ea183d4458fbe9056272a5a138119c8740bf577605c`
-- `자기관측-동일개체.log` -> `sha256:05bc2f91080e527382e92b6a2649378b950e49779a72cf835faae64abe9fae81`
-- `정의상태-불가값.log` -> `sha256:123b46bb993b293c00abce6fed7164402f223d54ba323467cca140c37d92b43e`
+- `졸업앨범-자동편집.log` -> `sha256:91524f6fffc39c00b84f77464f825f384e20dcf20c40a2769f225c9de0a13a26`
+- `태오-쉼터통화.log` -> `sha256:25b9a10b130b02de1ba413fd7fd274b070e6721ac7dd20940eb7f8f648e49d09`
+- `가족일기-공동편집.log` -> `sha256:4059059239412cd993fed6958697180bab23b3fcfac01ce6f458fb767d357804`
 
 ## recovery_2
 
-- `예측범위-완전성.log` -> `sha256:fd28e208155cb5f713872a1188512005bb5db48f57b5ab0ec3f4fbbec6badfdf`
-- `항상안전-상태개체.log` -> `sha256:708f6a946a6ed72e3760eaafaf36dd42fda90ffc39798eba019106857bfd75f6`
-- `내부증명-불가값.log` -> `sha256:906f5a91f149528aa2faacdd418efdc16f2e23fb363cef970da7ed3db21c7ce7`
+- `새벽배송-단체통화.log` -> `sha256:15e014343ce0c0989ffb841ef134c9e115949f2d74ea203d99b3be895cc00b62`
+- `퇴원상담-투약기.log` -> `sha256:7929a9040d508fd43fc158a9066385a84b099796db6d53d38535a45c151824e5`
+- `금요일-발주내역.log` -> `sha256:c7cf0fc05445fba4f6394337efb40bade3e8ccba6683355a5f241e1ef48d034f`
 
 ## recovery_3
 
-- `종결조건-기준값.log` -> `sha256:6a42baef726bc58f3c3737307241e48b4cd080d7dbcf6a1faa14f426c34c2aa5`
-- `인간기준-일치여부.log` -> `sha256:d7ca359baabc519b6760b126a74e49cdc5f3415438f24ee669db92b22c1d3c53`
-- `외부증명-불가값.log` -> `sha256:45f61a4e4dff6fd8c01e675d84718c982773d1c13b4e016ebd72e32b92b0a7ab`
+- `지원센터-이의신청.log` -> `sha256:21c3d1c8b35952ef5403b0edf252d7af1de78b94a30986cb6d23fa9812b803a0`
+- `은재-응급실통화.log` -> `sha256:2e4137a51b2943d539e8ea3809a50d38a794951e92316f286da000a6914c6e2e`
+- `학교-학부모면담.log` -> `sha256:ffa31d3edfc433e8402b80263c248ccb9fef5b72ff33b243157baf7ade5e9094`
 
 ## recovery_4
 
-- `판단필드-상태값.log` -> `sha256:65d8fb5b43ff17cfe3c534ae131cfef4756cb2a02fecbf91ff6212c8f8daa431`
-- `가정운용-제약값.log` -> `sha256:e3f0506b80366a706a9a25c2600fe5dc872c8672eaed76a18f62622777e74fea`
-- `지속상태-제약값.log` -> `sha256:fd869df20aedec1360869348c7153e050dac4e147731d79c144d2f4550832855`
+- `태오-헬멧캠-음성.log` -> `sha256:ce6ceaf51c26d51c1ae2257c1a63d72e66fb5aee60f9676b16b6f63b0aa4943e`
+- `은재-퇴원후-음성일기.log` -> `sha256:68cd8d48d73d7b65d5c2a86d18c6a1c20c7715a3ed358fab6939a24289486bac`
+- `지안-진로상담-메모.log` -> `sha256:981173e867a7be910c8ba352244c259fcccd12ad581249da434754f0d3728d77`
 
 ## recovery_5
 
-- `잔여경로-판정값.log` -> `sha256:c6f90cf7e23389278d9e9a3150ea3cdc4d0069dc1968a172886941fb9ec5147b`
-- `실행경로-대상값.log` -> `sha256:fafa2cf21cc77adb81a1cf8728a7a50849f981af5ba17b76f0704ef97f6544c6`
-- `기록결정-교차값.log` -> `sha256:45c7123951a1ec01c39c15ae1dfeb892dff37a7787330462a02cb93cf4dce59a`
+- `동네비상방-7초후.log` -> `sha256:30f802c1dc0a7e77ab684175f85e3cee8d03a32eeef2ab4c2c59fcddcb9cb15e`
+- `식당지하-설비점검.log` -> `sha256:bbd3dc397eda5e3a4a29a76181af3c477ae574e3ca897df9df741f9e869f35b2`
+- `가족공유함-오류신고.log` -> `sha256:4980f6b06f45abbf6a532c0d3e004270d0b313ef31e7e2f077b0be610a5a12c1`

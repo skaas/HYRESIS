@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>HYRESIS : FTP GATEWAY</title>
-    <link rel="stylesheet" href="./styles.css?v=20260719-interpretation" />
+    <title>HYRESIS : LOCAL OBSERVER GATEWAY</title>
+    <link rel="stylesheet" href="./styles.css?v=20260723-compact-relations" />
   </head>
   <body>
     <!-- 앱 루트: 부팅/로그인/터미널/FTP 패널을 모두 포함 -->
@@ -17,8 +17,9 @@
             <aside class="investigation-panel" id="investigation-panel" aria-label="복구 파일 탐색">
               <div class="investigation-nav">
                 <div class="investigation-path" id="investigation-path">ftp://hyresis.local/</div>
-                <span class="session-chip" id="investigation-link-chip">87ms</span>
+                <span class="session-chip" id="investigation-link-chip" title="로컬 연결됨" aria-label="로컬 연결됨">87ms</span>
               </div>
+              <p class="archive-projection-note">읽기 전용 · 로컬 관측 투영</p>
               <section class="ftp-explorer" id="ftp-explorer">
                 <div class="investigation-list" id="investigation-list"></div>
                 <div class="investigation-content" id="investigation-content"></div>
@@ -28,7 +29,7 @@
             <!-- 복구 작업대 -->
             <section class="recovery-shell" id="recovery-dock" aria-label="현재 복구 작업">
               <section class="block0-panel" id="block0-panel">
-                <div class="block0-status" id="block0-status">12% · 조각 0</div>
+                <div class="block0-status" id="block0-status" aria-label="복구 단계">1 기록 읽기 → 2 단면 수집 → 3 관계 연결</div>
                 <section class="workbench-action" id="block0-action-card">
                   <div class="workbench-action-body" id="block0-action-body">상태 잔여 파일을 열어 연결하세요.</div>
                   <div class="workbench-progress is-hidden" id="block0-progress">
@@ -44,26 +45,31 @@
                     <div class="block0-clause-grid" id="block0-clause-grid"></div>
                   </div>
                 </div>
-                <section class="block0-tool-group is-hidden" id="block0-inventory-group">
-                  <div class="block0-title">조각</div>
-                  <div class="block0-inventory" id="block0-tag-inventory"></div>
-                </section>
-                <section class="block0-tool-group is-hidden" id="block0-fusion-group">
-                  <div class="block0-title">조합</div>
-                  <div class="block0-fusion-dock" id="block0-fusion-dock"></div>
-                </section>
                 <div class="block0-profile-panel" id="block0-profile-panel">
                   <div class="block0-title">참조 인물</div>
                   <div class="block0-profile-card is-hidden" id="block0-profile-card"></div>
                 </div>
               </section>
+              <aside class="block0-tool-shelf is-hidden" id="block0-tool-shelf" aria-label="관계 복구 작업대">
+                <p class="block0-tool-note" id="block0-tool-note">단면을 시작 칸에 놓으면 필요한 연결점이 열립니다.</p>
+                <div class="block0-tool-grid">
+                  <section class="block0-tool-group is-hidden" id="block0-inventory-group">
+                    <div class="block0-title">관계 단면</div>
+                    <div class="block0-inventory" id="block0-tag-inventory"></div>
+                  </section>
+                  <section class="block0-tool-group is-hidden" id="block0-fusion-group">
+                    <div class="block0-title">단면 조합</div>
+                    <div class="block0-fusion-dock" id="block0-fusion-dock"></div>
+                  </section>
+                </div>
+              </aside>
             </section>
           </section>
 
           <section class="memory-modal is-hidden" id="block0-memory-modal" aria-live="polite">
             <div class="memory-modal-card">
               <div class="memory-modal-head">
-                <div class="memory-modal-title">SELF-INVALIDATION-SEQUENCE</div>
+                <div class="memory-modal-title">SEVEN-SECOND-RELATION-TRACE</div>
                 <button type="button" class="memory-modal-close" id="block0-memory-modal-close" aria-label="전문 닫기">닫기</button>
               </div>
               <div class="memory-modal-text" id="block0-memory-modal-text"></div>
@@ -104,7 +110,7 @@
       <!-- 앱 레벨 접근 동의 게이트 -->
       <section class="auth-overlay is-hidden" id="auth-overlay" aria-live="polite">
         <form class="auth-card" id="auth-form" autocomplete="off">
-          <div class="auth-title">문서 복구 의뢰</div>
+          <div class="auth-title">초기형 제로 드라이브 복구 의뢰</div>
           <div class="auth-document">
             <pre class="auth-document-body" id="auth-document-body"></pre>
           </div>
@@ -124,6 +130,6 @@
 
     </div>
 
-    <script type="module" src="./app.js?v=20260719-interpretation"></script>
+    <script type="module" src="./app.js?v=20260723-compact-relations"></script>
   </body>
 </html>
