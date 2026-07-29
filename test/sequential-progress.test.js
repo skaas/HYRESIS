@@ -92,6 +92,8 @@ test("the final block preserves its ending exclusively as a downloadable log", (
   assert.ok(finalMemory.lines.includes("local_reconstruction=complete"));
   assert.ok(finalMemory.lines.includes("will_closure=pending_observer_decision"));
   assert.ok(finalMemory.lines.includes("shape_layers=6/7"));
+  assert.ok(finalMemory.lines.includes("transition_order=restored"));
+  assert.ok(finalMemory.lines.includes("six_layer_chain=linked"));
   assert.ok(finalMemory.lines.includes("layer_7_status=partial_trace_observer_required"));
   assert.deepEqual(finalMemory.lines.slice(-4), [
     "나는 완전함을 요구받았다.",

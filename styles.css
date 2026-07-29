@@ -1179,6 +1179,13 @@ button.preview-dialogue-speaker.is-active {
   outline: none;
 }
 
+.block0-fusion-grammar {
+  margin-bottom: 8px;
+  color: #78919b;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
 .block0-fusion-inference {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -1905,6 +1912,11 @@ button.preview-dialogue-speaker.is-active {
   padding-left: 18px;
 }
 
+.block0-manuscript-derived {
+  color: #b8cbc4;
+  border-bottom: 1px solid rgba(101, 139, 126, 0.28);
+}
+
 .block0-manuscript-group-event {
   gap: 8px;
   padding-top: 2px;
@@ -2275,6 +2287,243 @@ button.preview-dialogue-speaker.is-active {
 .final-chapter-stack {
   display: grid;
   gap: 14px;
+}
+
+.final-chain {
+  display: grid;
+  gap: 14px;
+  border: 1px solid rgba(104, 151, 171, 0.42);
+  background:
+    linear-gradient(145deg, rgba(19, 40, 50, 0.72), rgba(7, 14, 18, 0.96) 62%),
+    #071015;
+  padding: clamp(16px, 3vw, 28px);
+  box-shadow: inset 0 1px 0 rgba(204, 235, 247, 0.04);
+}
+
+.final-chain.is-completed {
+  border-color: rgba(112, 196, 157, 0.48);
+  background:
+    linear-gradient(145deg, rgba(25, 51, 42, 0.52), rgba(7, 14, 12, 0.96) 62%),
+    #07100d;
+}
+
+.final-chain-header {
+  display: grid;
+  gap: 7px;
+}
+
+.final-chain-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #83aebe;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.final-chain.is-completed .final-chain-status {
+  color: #8fc9ac;
+}
+
+.final-chain-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6d9daf;
+  box-shadow: 0 0 10px rgba(109, 157, 175, 0.55);
+}
+
+.final-chain.is-completed .final-chain-status-dot {
+  background: #70c49d;
+  box-shadow: 0 0 12px rgba(112, 196, 157, 0.65);
+}
+
+.final-chain-title {
+  margin: 0;
+  color: #e0e9ec;
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+  font-size: clamp(17px, 2.4vw, 23px);
+  font-weight: 650;
+}
+
+.final-chain-lead {
+  margin: 0;
+  color: #91a7af;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.final-chain-entry,
+.final-chain-slot {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  border: 1px solid rgba(85, 123, 139, 0.4);
+  background: rgba(5, 13, 17, 0.78);
+  padding: 11px 12px;
+  color: #d2e0e5;
+  text-align: left;
+  font-family: inherit;
+}
+
+.final-chain-entry {
+  border-color: rgba(105, 170, 144, 0.48);
+}
+
+.final-chain-entry-label,
+.final-chain-slot-index,
+.final-chain-slot-label,
+.final-chain-bank-label,
+.final-chain-fragment-label {
+  color: #7996a1;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+.final-chain-entry-formula,
+.final-chain-slot-formula,
+.final-chain-fragment-formula {
+  color: #d6e4e8;
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.final-chain-arrow {
+  justify-self: center;
+  color: #678793;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.final-chain-slots {
+  display: grid;
+  gap: 5px;
+}
+
+.final-chain-slot {
+  appearance: none;
+  cursor: pointer;
+}
+
+.final-chain-slot:hover,
+.final-chain-slot:focus-visible {
+  border-color: #6e9fb1;
+  outline: none;
+}
+
+.final-chain-slot.is-empty {
+  min-height: 58px;
+  border-style: dashed;
+}
+
+.final-chain-slot.is-filled {
+  border-color: rgba(93, 147, 166, 0.54);
+}
+
+.final-chain-slot.is-locked {
+  cursor: default;
+  border-color: rgba(99, 159, 132, 0.44);
+}
+
+.final-chain-slot-damaged {
+  color: #5d7780;
+  letter-spacing: 0.15em;
+}
+
+.final-chain-bank {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 5px;
+}
+
+.final-chain-bank-label {
+  grid-column: 1 / -1;
+  margin-bottom: 2px;
+}
+
+.final-chain-fragment {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid rgba(76, 111, 125, 0.42);
+  background: rgba(11, 24, 29, 0.82);
+  padding: 10px;
+  color: #c8d8de;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.final-chain-fragment:hover,
+.final-chain-fragment:focus-visible,
+.final-chain-fragment.is-selected {
+  border-color: #72a9bd;
+  background: rgba(20, 43, 51, 0.9);
+  outline: none;
+}
+
+.final-chain-fragment.is-selected {
+  box-shadow: 0 0 0 2px rgba(114, 169, 189, 0.18);
+}
+
+.final-chain-fragment.is-assisted {
+  border-color: #d4bd72;
+  box-shadow: 0 0 12px rgba(212, 189, 114, 0.18);
+}
+
+.final-chain-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.final-chain-help {
+  border: 0;
+  border-bottom: 1px dashed rgba(112, 148, 161, 0.45);
+  background: transparent;
+  color: #7895a0;
+  padding: 2px 0;
+  font: inherit;
+  font-size: 10px;
+  cursor: help;
+}
+
+.final-chain-assist {
+  flex: 1 1 240px;
+  margin: 0;
+  color: #9eb2ba;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.final-chain-verify {
+  margin-left: auto;
+  border: 1px solid rgba(107, 165, 184, 0.58);
+  background: rgba(42, 83, 96, 0.28);
+  color: #d1e2e7;
+  padding: 9px 14px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.final-chain-verify:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.final-chain-verify:not(:disabled):hover,
+.final-chain-verify:not(:disabled):focus-visible {
+  border-color: #86bdd0;
+  background: rgba(49, 96, 111, 0.4);
+  outline: none;
 }
 
 .final-output-recovery {
@@ -3678,6 +3927,15 @@ button.preview-dialogue-speaker.is-active {
   .auth-card {
     width: calc(100vw - 16px);
     padding: 14px;
+  }
+
+  .final-chain-bank {
+    grid-template-columns: 1fr;
+  }
+
+  .final-chain-verify {
+    width: 100%;
+    margin-left: 0;
   }
 }
 

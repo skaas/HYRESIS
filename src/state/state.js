@@ -96,6 +96,11 @@ export const state = {
   block5QuestionIndex: 0,
   block5SolvedAnswers: [],
   block5DiscoveredRecipes: [],
+  finalChainOrder: ["", "", "", "", "", ""],
+  finalChainSelectedFragmentId: "",
+  finalChainCompleted: false,
+  finalChainAssistLevel: 0,
+  finalChainAttempts: 0,
   gameCompleted: false,
   finalOutputDownloaded: false,
 };

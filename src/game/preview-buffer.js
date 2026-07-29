@@ -187,8 +187,15 @@ function renderPreviewLineWithLinks(container, line, candidates, sourcePath, col
     tagButton.dataset.tag = matchedCandidate.tag;
     tagButton.dataset.path = sourcePath || "";
     tagButton.appendChild(document.createTextNode(matchedCandidate.text));
-    tagButton.title = "복구 셸 단면으로 추출 · " + matchedCandidate.tag + " · " + tagGloss;
-    tagButton.setAttribute("aria-label", matchedCandidate.text + ", 복구 셸 단면으로 추출. " + matchedCandidate.tag + ", " + tagGloss);
+    tagButton.title = isCollected
+      ? "복구된 관계 단면 · " + matchedCandidate.tag + " · " + tagGloss
+      : "복구 가능한 관계 단면";
+    tagButton.setAttribute(
+      "aria-label",
+      isCollected
+        ? matchedCandidate.text + ", 복구된 관계 단면. " + matchedCandidate.tag + ", " + tagGloss
+        : matchedCandidate.text + ", 관계 단면 추출"
+    );
     if (isCollected) {
       var mappingNode = document.createElement("span");
       mappingNode.className = "preview-tag-mapping";

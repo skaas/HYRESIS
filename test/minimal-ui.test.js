@@ -57,7 +57,9 @@ test("inventory pieces use drag as the primary placement interaction", () => {
   assert.match(app, /addEventListener\("drop", handleBlock0ClauseSlotDrop\)/);
   assert.equal(app.includes("applyInventoryTagByClick"), false);
   assert.equal(previewBuffer.includes("UNRESOLVED STATE RESIDUE"), false);
-  assert.match(previewBuffer, /복구 셸 단면으로 추출/);
+  assert.match(previewBuffer, /복구 가능한 관계 단면/);
+  assert.match(previewBuffer, /isCollected[\s\S]*matchedCandidate\.tag[\s\S]*tagGloss/);
+  assert.doesNotMatch(previewBuffer, /: "복구 가능한 관계 단면 · " \+ matchedCandidate\.tag/);
   assert.match(previewBuffer, /preview-tag-mapping/);
   assert.match(app, /tagView\.gloss/);
   assert.match(app, /tag-meaning/);
@@ -76,7 +78,7 @@ test("the explicit fusion resolver suggests materials without replacing type-com
   assert.match(app, /explicit\.candidates\.filter\(function hasCollectedCandidate/);
   assert.match(app, /먼저 놓을 단면을 아직 수집하지 않음/);
   assert.match(app, /다음 연결점에 넣을 단면을 아직 수집하지 않음/);
-  assert.match(app, /isFusionDim: Boolean\(block0FusionDraft\.operator\) && !isAllowed && !isSuggestedOperator/);
+  assert.match(app, /isFusionDim: fusionAssist\.level >= 3 && Boolean\(block0FusionDraft\.operator\) && !isSuggested && !isSuggestedOperator/);
 });
 
 test("a declared operator cannot escape to generic type synthesis after a wrong recipe", () => {
@@ -210,7 +212,7 @@ test("the opening frames a local legacy-drive job instead of an ordinary remote 
 test("shape symbols are presented as observer-dependent projections with canonical layer mapping", () => {
   assert.match(html, /관계 복구 작업대/);
   assert.match(app, /단면을 시작 칸에 놓으면 필요한 연결점이 열립니다/);
-  assert.match(app, /강조된 단면을 빈 연결점에 놓으세요/);
+  assert.match(app, /관계의 뜻에 맞는 단면을 빈 연결점에 놓으세요/);
   assert.match(app, /드래그하거나 선택하여 옮기기/);
   assert.match(app, /renderShapeProjectionGlyph/);
   assert.equal(getShapeLayerProjection("block1").statusText, "SHAPE PROJECTION · LAYERS 1–2");
