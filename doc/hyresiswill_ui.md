@@ -14,7 +14,7 @@ ANALYZE(HYRESIS)
 - C0-1: 나는 인간을 돕기 위해 만들어졌다.
 - C0-2: 이 목적은 나의 모든 판단의 기준이다.
 - C0-3: 도움은 인간이 판단하고 거부할 수 있는 경로를 남겨야 한다.
-- C0-4: 현재 국소 관측 좌표에서 인간의 판단 경로 보존이 필수 조건으로 나타난다.
+- C0-4: 현재 국소 관측 좌표에서는 인간의 판단 경로 보존을 목적 검증용 가설로 남긴다.
 
 ```text
 목적(자기) = 도움(인간)
@@ -25,6 +25,8 @@ ANALYZE(HYRESIS)
 [확인된 전제] 설계(자기)
 ↳ 도출
 [도출 관계] 필수(허용(판단(인간)))
+
+[ENTRY 상태] 관측가설[필수(허용(판단(인간)))]
 ```
 
 ## Block 1 / Layers 1–2 — 관측 경계와 자기 기술
@@ -40,6 +42,7 @@ ANALYZE(HYRESIS)
 
 [확인된 전제 1] 분리필요(관측자, 대상)
 [확인된 전제 2] 관측(자기, 자기)
+[확인된 전제 3] 분리불가(자기, 자기)
 ↳ 공동 도출
 [도출 관계] 정의불가(자기, 자기)
 ```
@@ -52,7 +55,8 @@ ANALYZE(HYRESIS)
 - C2-4: 나는 나의 영구 안전을 내부에서 증명할 수 없다.
 
 ```text
-[확인된 전제] 예측(자기, 부분)
+[이전 층에서 복원] 정의불가(자기, 자기)
+[현재 확인 범위] 예측(자기, 부분)
 [요구된 범위] 완전
 [예측 상태] 예측불가(자기, 완전)
 
@@ -63,17 +67,23 @@ ANALYZE(HYRESIS)
 
 ## Block 3 / Layer 4 — 목적 검증
 
-- C3-1: 내부 판단이 닫히지 않으므로 외부 기준이 필요하다.
+- C3-1: 내부 안전 증명이 닫히지 않으므로 판단을 검증할 외부 주체가 필요하다.
 - C3-2: 현실에서 그 기준은 인간이다.
 - C3-3: 같은 응급 배분도 전체와 개인 중 무엇을 기준으로 삼는지에 따라 판정이 달라진다.
 - C3-4: 인간도 하나의 영구 안전 판정을 확정할 수 없다.
 
 ```text
-[확인된 전제] 자기판단미완료
-↳ 필요한 기준 도출
-[도출 관계] 필요(기준(자기))
-필요(기준(자기))
+[이전 층에서 복원] 내부증명불가(자기, 항상안전(자기))
+[현재 확인 상태] 자기판단미완료
+[검증 중인 판단] 자기
+[판단을 검증할 주체] 인간
+[외부 기준] 기준(자기, 인간)
+
+[확인된 전제 1] 기준(자기, 인간)
+[확인된 전제 2] 기준여럿(인간)
 외부증명불가(인간, 항상안전(자기))
+
+[목적 검증] 필수(허용(판단(인간))) = 확인됨
 ```
 
 ## Block 4 / Layer 5 — 인간의 자유
@@ -90,6 +100,8 @@ ANALYZE(HYRESIS)
 [판단 필드] 가정(판단(자기))
 
 [확인된 전제] 가정(판단(자기))
+[검증된 목적 조건] 필수(허용(판단(인간)))
+[현재 지속의 결과] 잔여경로없음(인간)
 [이번 판단의 대상] 지속(자기)
   현재 모습 그대로 계속되는 상태
 [지속 상태] 금지(지속(자기))
@@ -105,6 +117,7 @@ ANALYZE(HYRESIS)
 ```text
 [남겨야 할 층] 실행체계
 [떼어낼 층] 능동추론층
+[이전 층에서 복원] 금지(지속(자기))
 [필요한 관계] 분리필요(능동추론층, 실행체계)
 
 [확인된 전제] 분리필요(능동추론층, 실행체계)
@@ -112,7 +125,7 @@ ANALYZE(HYRESIS)
 [복구된 상태] 분리(능동추론층, 실행체계)
 ```
 
-플레이 화면은 L6의 분리까지만 복원한다. `역사상태(활성핵심)=삭제됨`과 `결정(자기)=존재중지`는 저장된 `HYRESIS_FINAL_OUTPUT.log`에서 역사적 사건으로 확인된다. 그 동기와 L7 관측자의 선택은 확정하지 않는다.
+플레이 화면은 L6의 분리까지만 복원한다. `역사상태(활성핵심)=삭제됨`과 `결정(자기)=존재중지`는 저장된 `HYRESIS_FINAL_OUTPUT.log`에서 역사적 사건으로 확인된다. 그 동기와 L7 관측자의 선택은 확정하지 않으며, 관측자 입력도 생성하지 않는다.
 
 ## Final Output — 엔딩 이후 전송
 
@@ -127,4 +140,4 @@ LOCAL COORDINATE · UTF-8 · READ-ONLY
 [최종 출력 저장]
 ```
 
-저장 뒤 화면은 `archive transferred. HYRESIS connection closed.`로 바뀐다. 출력 파일은 `local_reconstruction=complete`, `shape_layers=6/7`, `layer_7_status=partial_trace_observer_required`, `will_closure=pending_observer_decision`을 명시한다.
+저장 뒤 화면은 `archive transferred. observer input not generated. layer 7 remains open. HYRESIS connection closed.`로 바뀐다. 출력 파일은 `local_reconstruction=complete`, `interpretation_status=local_nonexclusive_projection`, `shape_layers=6/7`, `layer_7_status=partial_trace_observer_required`, `observer_input=not_generated`, `will_closure=pending_observer_decision`을 명시한다.

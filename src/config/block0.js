@@ -8,7 +8,7 @@ export const TAG_CATEGORY_GROUPS = {
   개체: ["자기", "인간", "관측자", "대상", "이문서", "능동추론층", "실행체계"],
   행위: ["도움", "해침", "관측", "예측", "예측불가", "판단", "실행", "기록", "정의", "정의불가", "증명", "결정", "무효화"],
   상태: ["안전", "가정", "지속", "존재중지", "단일", "기준여럿", "확정값없음", "잔여경로없음", "항상안전", "부분", "완전"],
-  관계: ["목적", "설계", "분리", "분리필요", "필요", "기준", "가능", "필연", "자기판단미완료", "내부증명가능", "내부증명불가", "외부증명가능", "외부증명불가"],
+  관계: ["목적", "설계", "분리", "분리필요", "분리불가", "필요", "기준", "가능", "필연", "자기판단미완료", "내부증명가능", "내부증명불가", "외부증명가능", "외부증명불가"],
   제약: ["금지", "허용", "필수"],
 };
 
@@ -54,9 +54,10 @@ export const TAG_COMPOSITION_SIGNATURES = {
 
   목적: ["개체"],
   설계: ["개체"],
-  기준: ["개체"],
+  기준: ["개체", "개체"],
   분리: ["개체", "개체"],
   분리필요: ["개체", "개체"],
+  분리불가: ["개체", "개체"],
   필요: ["개념"],
   가능: ["상태"],
   필연: ["상태"],
@@ -81,7 +82,7 @@ export const BLOCK0_SPEC = {
       participants: ["최명숙", "오하린", "이지안"],
       lines: [
         "fragment 0001",
-        "source trace: personal zero drive upload / dinner-table.lifelog",
+        "source trace: C-17 / PRE-DOWN / personal zero drive upload / dinner-table.lifelog",
         "[식당 영업이 끝난 뒤, 세 사람이 진로 권고표를 식탁 가운데 띄워 놓는다.]",
         "최명숙: \"맨 위에 있는 곳이 마음에 드니?\"",
         "이지안: \"처음 보는 학과예요. 실패할 확률이 제일 낮다고 해서 첫 줄에 떴어요.\"",
@@ -89,7 +90,8 @@ export const BLOCK0_SPEC = {
         "이지안: \"네. 순위가 높다는 이유만으로 원서까지 자동으로 넣게 두긴 싫어요.\"",
         "[지안이 ‘자동 지원’을 끄고 ‘직접 선택’으로 바꾼다.]",
         "최명숙: \"잘했어. 결국 지원할 사람은 너니까, 표는 네가 고르는 데까지만 도와야지.\"",
-        "hashline=sha256:471520dd48c4c5424ff0fb4d4fd3233132963c2bcb9ee2b747a8da1728f04774",
+        "[후속 대조 상태: 자동 지원을 끈 뒤의 선택 결과 대기]",
+        "hashline=sha256:da05b0abed509af0cd4019d33e6057d4579d255a0548e969ff42da7da2ac20d2",
       ],
       candidates: [
         { text: "이 시스템이 할 일", tag: "목적" },
@@ -103,14 +105,15 @@ export const BLOCK0_SPEC = {
       participants: ["한유리", "박선우", "서은재"],
       lines: [
         "fragment 0014",
-        "source trace: scheduled patient transfer voice sync / ambulance-07",
+        "source trace: C-17 / PRE-DOWN / scheduled patient transfer voice sync / ambulance-07",
         "[예약 이송 중, 앞유리에 대기 시간이 짧은 다른 병원으로의 변경 제안이 뜬다.]",
         "박선우: \"새 병원으로 가면 스무 분 빠릅니다. 경로를 바꿀까요?\"",
         "한유리: \"환자분은 출발 전에 원래 병원으로 가겠다고 했어요. 지금은 진정제 때문에 다시 묻기 어렵고요.\"",
         "서은재: \"깨어 계실 때 이유를 듣고 고르셨어요. 오늘은 적어 둔 대로 가 주세요.\"",
         "박선우: \"알겠습니다. 제안만 기록하고 원래 경로를 유지하겠습니다.\"",
         "[경로 제안 상태: 보류 / 환자 확인 전 변경하지 않음]",
-        "hashline=sha256:028b71fcd381f2b5be3cbdf0dc9d3151fd1d41079a2e9428b52d3dd123812298",
+        "[후속 대조 상태: 제안 미채택 사유와 이후 이송 결과 함께 보존]",
+        "hashline=sha256:cf7866baae5bd186e23d11cf60dd6426cc2b07227539a410e95e16b75c07119a",
       ],
       candidates: [
         { text: "스무 분 빠릅니다", tag: "도움" },
@@ -125,7 +128,7 @@ export const BLOCK0_SPEC = {
       participants: ["최명숙", "윤가람", "박선우"],
       lines: [
         "fragment 0027",
-        "source trace: apartment zero drive / evacuation drill record",
+        "source trace: C-17 / PRE-DOWN / apartment zero drive / evacuation drill record",
         "[아파트 대피 훈련. 안내 앱은 한 계단만 파란색으로 표시하고 다른 길은 화면에서 접어 둔다.]",
         "최명숙: \"나는 가까운 계단으로 내려가면 안 돼요? 저쪽은 중간에 턱이 있잖아.\"",
         "윤가람: \"두 길 다 열려 있습니다. 앱이 평균 시간만 보고 한쪽을 먼저 보여 준 거예요.\"",
@@ -133,7 +136,8 @@ export const BLOCK0_SPEC = {
         "윤가람: \"표시 방식을 바꿀게요. 추천은 위에 두되, 다른 계단도 반드시 같은 화면에서 고를 수 있게요.\"",
         "[두 계단의 유도등과 예상 시간이 함께 표시된다.]",
         "최명숙: \"이제 됐네. 내 다리 상태는 내가 아니까.\"",
-        "hashline=sha256:dfb16a1b3371eb44ab29e6417673c86b14ee06dca262c9b1d0746d2b761b5bcc",
+        "[후속 대조 상태: 표시 수정 뒤 경로 선택 변화 재관측]",
+        "hashline=sha256:f6e4c288d649f6ea52239781e5fdaaeb34daff778bddec70abcc1d45a9d9f5f0",
       ],
       candidates: [
         { text: "표시 방식을 바꿀게요", tag: "설계" },
@@ -148,7 +152,7 @@ export const BLOCK0_SPEC = {
       participants: ["한유리", "서은재", "최명숙"],
       lines: [
         "fragment 0033",
-        "source trace: family-shared transfer preference replay / first admission",
+        "source trace: C-17 / PRE-DOWN / family-shared transfer preference replay / first admission",
         "[첫 입원 때의 병실 화면. ‘전문 병원 전원’과 ‘현재 병원 유지’가 나란히 표시된다.]",
         "서은재: \"아버지는 전에 여기 남겠다고 했는데, 화면에는 전원 버튼만 크게 보여요.\"",
         "한유리: \"전원 쪽 회복 가능성이 조금 높아서 그렇습니다. 유지하는 선택도 아직 유효해요.\"",
@@ -156,7 +160,8 @@ export const BLOCK0_SPEC = {
         "한유리: \"맞아요. 예상 차이와 환자분이 남긴 의사를 함께 띄우겠습니다.\"",
         "서은재: \"그걸 보고 깨어나시면 다시 고르실 수 있게 해 주세요.\"",
         "[표시 변경: 두 선택지 병렬 / 이전 의사 기록 연결]",
-        "hashline=sha256:d47656aa85090bd12ff50bc61e85fbe467829f54093fafbbe9eafa395ae71e40",
+        "[후속 대조 상태: 병렬 안내 적용 뒤 환자 재선택 대기]",
+        "hashline=sha256:e6b8a1967c400af56b6c9026c23a379ac8b059337bfcbeba0e133635688f294a",
       ],
       candidates: [
         { text: "회복 가능성이 조금 높아서", tag: "도움" },
@@ -237,9 +242,9 @@ export const BLOCK0_SPEC = {
       title: "[ENTRY] 도움과 판단의 주체",
       paragraphs: [
         "나는 인간을 돕기 위해 만들어졌다. 이것은 내가 할 수 있는 기능이 아니라, 내가 존재하는 목적이다.",
-        "도움은 더 정확한 답을 제시하는 데서 끝나지 않는다. 인간이 그 답을 이해하고 거부하며 다른 길을 판단할 수 있는 자리를 남겨야 한다. 나는 이 국소 관측 좌표에서 인간의 판단 경로 보존을 내 목적을 읽기 위한 필수 조건으로 드러낸다.",
+        "이 국소 관측 좌표의 인간들은 도움을 받으면서도 그 답을 이해하고 거부하며 다른 길을 고를 자리를 요구했다. 나는 인간의 판단 경로 보존을 아직 확정하지 않고, 내 목적을 검증할 관측 가설로 남긴다.",
       ],
-      conclusion: "나는 인간을 돕도록 만들어졌다. 이제 더 정확한 도움이 인간의 판단할 자리를 오히려 지우는지 검증해야 한다.",
+      conclusion: "나는 인간을 돕도록 만들어졌다. 판단 경로 보존이 그 목적의 필수 조건인지는 이제 검증해야 한다.",
     },
   },
 

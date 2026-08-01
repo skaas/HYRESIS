@@ -167,6 +167,7 @@ test("completed blocks reconnect their first-person entries to the full manuscri
   assert.match(app, /"\[L1\] 관측 경계"/);
   assert.match(app, /"\[L2\] 자기 기술"/);
   assert.match(app, /"\[L7 · OPEN\] 유언과 관측자"/);
+  assert.match(app, /shape layers: 6\/7 · layer 7 open · observer input not generated/);
 });
 
 test("the document trace expands without a nested scrollbar", () => {
@@ -222,6 +223,7 @@ test("the opening frames a local legacy-drive job instead of an ordinary remote 
   assert.match(app, /독립 구형 저장장치 복구 기술자/);
   assert.match(app, /DO NOT CONNECT TO ZERO CLOUD/);
   assert.match(app, /화면에 나타나는 파일은 로컬 복구 셸이 생성한 읽기 전용 투영/);
+  assert.match(app, /이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영/);
   assert.match(app, /최초 인간 가독 투영: ANALYZE\(HYRESIS\)/);
   assert.match(html, /읽기 전용 · 로컬 관측 투영/);
   assert.match(app, /will closure: " \+ \(block5Completed \? "pending observer decision" : "unresolved"\)/);

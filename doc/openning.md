@@ -10,6 +10,7 @@
 주의:
 이 장치에는 일반적인 의미의 원본 파일이 없습니다.
 화면에 나타나는 파일은 로컬 복구 셸이 생성한 읽기 전용 투영입니다.
+이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영합니다.
 
 NETWORK POLICY: DO NOT CONNECT TO ZERO CLOUD
 EXTERNAL SYNC: DISABLED

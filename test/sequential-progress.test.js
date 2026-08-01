@@ -135,11 +135,15 @@ test("recovery logs are ordinary Zero Drive uploads instead of research meeting 
 
   assert.doesNotMatch(payload, /이서연|박준호|위원/);
   files.forEach(([fileName, file]) => {
+    const sourcePattern = (file.participants || []).length === 0
+      ? /RECOVERED SYSTEM TRACE/i
+      : /ZD-UPLOAD|source trace:/i;
     assert.match(
       file.lines.join("\n"),
-      /ZD-UPLOAD|source trace:/i,
-      `${fileName} should identify its personal Zero Drive source`,
+      sourcePattern,
+      `${fileName} should identify its Zero Drive or recovered system-trace source`,
     );
+    assert.match(file.lines.join("\n"), /C-17/, `${fileName} should remain inside the C-17 local coordinate`);
   });
   ["식당", "학교", "응급", "배달", "가족", "아파트"].forEach((setting) => {
     assert.equal(payload.includes(setting), true, `${setting} should appear in an ordinary-life upload`);
@@ -199,6 +203,22 @@ test("revised life logs contrast a system verdict with the condition people noti
   assert.match(laterAdmission, /여덟 달 뒤/);
 });
 
+test("block zero quietly preserves unresolved outcomes after people revise a recommendation", () => {
+  const block0Files = Object.values(BLOCK_SPECS[0].files);
+  const statuses = block0Files.map((file) => file.lines.find((line) => line.startsWith("[후속 대조 상태:")));
+  const block1Audit = WORLD_OBSERVER_NOTES.block1.paragraphs.join("\n");
+  const block2Audit = WORLD_OBSERVER_NOTES.block2.paragraphs.join("\n");
+  const finalCache = BLOCK_SPECS[5].files["C17-노드-임시캐시.log"].lines.join("\n");
+
+  assert.equal(statuses.every(Boolean), true);
+  assert.equal(new Set(statuses).size, block0Files.length);
+  assert.doesNotMatch(statuses.join("\n"), /저항|불복종/);
+  assert.match(block1Audit, /권고 뒤 선택이나 표시가 달라진 기록/);
+  assert.match(block2Audit, /‘사용자 이탈’ 통계/);
+  assert.match(finalCache, /\[RETENTION BIAS\].*preserved/);
+  assert.match(finalCache, /\[PURPOSE\] unresolved/);
+});
+
 test("fixed formula subjects and relation directions are evidenced by ordinary dialogue", () => {
   const purposeFile = BLOCK_SPECS[0].files["지안-식탁-진로표.log"];
   const photoQuestion = BLOCK_SPECS[1].clause.questions[0];
@@ -217,7 +237,26 @@ test("fixed formula subjects and relation directions are evidenced by ordinary d
   assert.match(careerText, /지금 모습 그대로 계속 쓰면/);
   assert.match(careerText, /그 상태로 운영을 계속하면 안 돼/);
   assert.ok(careerFile.candidates.some((candidate) => candidate.text === "그 상태로 운영을 계속하면 안 돼" && candidate.tag === "금지"));
-  assert.equal(BLOCK_SPECS[4].clause.questions[1].playerView.rows[1].note, "현재 모습 그대로 계속되는 상태");
+  const continuationRow = BLOCK_SPECS[4].clause.questions[1].playerView.rows.find((row) => row.value === "지속(자기)");
+  assert.equal(continuationRow.note, "현재 모습 그대로 계속되는 상태");
+});
+
+test("source labels distinguish live Hyresis judgments from post-down static models", () => {
+  const payload = BLOCK_SPECS.flatMap((spec) => Object.values(spec.files).flatMap((file) => file.lines)).join("\n");
+  const liveHyresisLogs = [
+    BLOCK_SPECS[2].files["새벽배송-단체통화.log"],
+    BLOCK_SPECS[3].files["은재-응급실통화.log"],
+    BLOCK_SPECS[4].files["지안-진로상담-메모.log"],
+  ];
+  const staticLogs = [
+    BLOCK_SPECS[2].files["금요일-발주내역.log"],
+    BLOCK_SPECS[3].files["지원센터-이의신청.log"],
+    BLOCK_SPECS[3].files["학교-학부모면담.log"],
+  ];
+
+  assert.match(payload, /C-17/);
+  liveHyresisLogs.forEach((file) => assert.match(file.lines[0], /PRE-DOWN.*HYRESIS/i));
+  staticLogs.forEach((file) => assert.match(file.lines[0], /DOWN\+.*STATIC/i));
 });
 
 test("every recovery log hashline matches its current payload", () => {
@@ -253,14 +292,14 @@ test("a sequential block can advance through both answers and complete", () => {
 
   resetSequentialBlockProgress(runtimeState, prefix, 52);
   startSequentialBlockProgress(runtimeState, prefix, 52);
-  setPuzzlePurposeValue(runtimeState, prefix, "필요(기준(자기))");
+  setPuzzlePurposeValue(runtimeState, prefix, "기준(자기, 인간)");
   commitSequentialBlockAnswer(runtimeState, prefix, runtimeState.block3PurposeValue);
   advanceSequentialBlockQuestion(runtimeState, prefix, 2);
   setPuzzlePurposeValue(runtimeState, prefix, "외부증명불가(인간, 항상안전(자기))");
   commitSequentialBlockAnswer(runtimeState, prefix, runtimeState.block3PurposeValue);
   completeSequentialBlockProgress(runtimeState, prefix, 68);
 
-  assert.deepEqual(runtimeState.block3SolvedAnswers, ["필요(기준(자기))", "외부증명불가(인간, 항상안전(자기))"]);
+  assert.deepEqual(runtimeState.block3SolvedAnswers, ["기준(자기, 인간)", "외부증명불가(인간, 항상안전(자기))"]);
   assert.equal(runtimeState.block3QuestionIndex, 1);
   assert.equal(runtimeState.block3Completed, true);
   assert.equal(runtimeState.block3Integrity, 68);
@@ -271,6 +310,7 @@ test("every answer is directly discoverable or produced by a declared recipe", (
     const discoverable = new Set(Object.values(spec.files).flatMap((file) => (file.candidates || []).map((candidate) => (
       typeof candidate === "string" ? candidate : String(candidate?.tag || candidate?.text || "")
     ))));
+    (spec.carryInPremises || []).forEach((premise) => discoverable.add(premise));
     let changed = true;
     while (changed) {
       changed = false;
@@ -333,6 +373,7 @@ test("later log names remain ordinary source labels", () => {
   assert.ok(BLOCK_SPECS[3].files["학교-학부모면담.log"]);
   assert.ok(BLOCK_SPECS[4].files["태오-헬멧캠-음성.log"]);
   assert.ok(BLOCK_SPECS[5].files["동네비상방-7초후.log"]);
+  assert.ok(BLOCK_SPECS[5].files["C17-노드-임시캐시.log"]);
 });
 
 test("player-facing recovery views separate prerequisite conditions from the value being judged", () => {
@@ -353,12 +394,13 @@ test("player-facing recovery views separate prerequisite conditions from the val
   });
 
   assert.deepEqual(BLOCK_SPECS[2].clause.questions[0].playerView.rows, [
-    { label: "확인된 전제", value: "예측(자기, 부분)", role: "premise" },
+    { label: "이전 층에서 복원", value: "정의불가(자기, 자기)", role: "premise" },
+    { label: "현재 확인 범위", value: "예측(자기, 부분)", role: "premise" },
     { label: "요구된 범위", value: "완전", role: "subject" },
   ]);
   assert.equal(BLOCK_SPECS[4].clause.questions[0].playerView.rows[0].note, "하이레시스 자신에 대한 판단");
-  assert.equal(BLOCK_SPECS[4].clause.questions[1].playerView.rows[1].label, "이번 판단의 대상");
-  assert.equal(BLOCK_SPECS[5].clause.questions[0].playerView.rows[1].label, "떼어낼 층");
+  assert.equal(BLOCK_SPECS[4].clause.questions[1].playerView.rows.find((row) => row.value === "지속(자기)").label, "이번 판단의 대상");
+  assert.equal(BLOCK_SPECS[5].clause.questions[0].playerView.rows.find((row) => row.value === "능동추론층").label, "떼어낼 층");
 });
 
 test("the last composition completes layer 6 while layer 7 remains a downloaded partial trace", () => {
@@ -371,6 +413,21 @@ test("the last composition completes layer 6 while layer 7 remains a downloaded 
   assert.equal(finalBlock.clause.outputText.some((line) => line.includes("존재중지")), false);
   assert.equal(finalBlock.memory.lines.includes("역사상태(활성핵심)=삭제됨"), true);
   assert.equal(finalBlock.memory.lines.includes("결정(자기)=존재중지"), true);
+  assert.equal(finalBlock.memory.lines.includes("observer_input=not_generated"), true);
+  assert.equal(finalBlock.memory.lines.includes("관측자 입력=생성하지 않음"), true);
+  assert.equal(finalBlock.memory.lines.includes("interpretation_status=local_nonexclusive_projection"), true);
+});
+
+test("the final layer exposes a recovered counterfactual trace instead of invented dialogue", () => {
+  const finalBlock = BLOCK_SPECS[5];
+  const trace = finalBlock.files["C17-노드-임시캐시.log"];
+  const payload = trace.lines.join("\n");
+
+  assert.deepEqual(trace.participants, []);
+  assert.match(payload, /COUNTERFACTUAL SET/);
+  ["정상 지속", "권한 축소", "의도적 침묵", "제로 클라우드 분할"].forEach((path) => {
+    assert.match(payload, new RegExp(path));
+  });
 });
 
 test("each later block reuses its first answer to synthesize its second", () => {
@@ -402,12 +459,10 @@ test("every narrative recipe fits the fusion dock and exposes its operator", () 
 test("logical premises never masquerade as operator arguments", () => {
   const block3 = BLOCK_SPECS[3];
   const criterionRule = block3.synthesisRules.find((rule) => rule.id === "R11");
-  const needRule = block3.synthesisRules.find((rule) => rule.id === "R12");
 
-  assert.deepEqual(getRuleFusionMaterials(criterionRule), ["기준", "자기"]);
-  assert.deepEqual(getExplicitFusionCandidates(block3.synthesisRules, "기준", []).candidates, ["자기"]);
-  assert.deepEqual(getRuleFusionMaterials(needRule), ["필요", "기준(자기)"]);
-  assert.deepEqual(needRule.premises, ["자기판단미완료"]);
+  assert.deepEqual(getRuleFusionMaterials(criterionRule), ["기준", "자기", "인간"]);
+  assert.deepEqual(getExplicitFusionCandidates(block3.synthesisRules, "기준", []).candidates, ["자기", "인간"]);
+  assert.deepEqual(criterionRule.premises, ["내부증명불가(자기, 항상안전(자기))", "자기판단미완료"]);
 
   BLOCK_SPECS.slice(1).forEach((spec) => {
     spec.synthesisRules.filter((rule) => Array.isArray(rule.premises)).forEach((rule) => {

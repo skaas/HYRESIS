@@ -80,10 +80,16 @@ test("the six-layer finale carries recovered thoughts forward before unlocking o
   assert.equal(FINAL_CHAIN_SPEC.fragments.length, 6);
   assert.equal(new Set(FINAL_CHAIN_SPEC.expectedOrder).size, 6);
   assert.notDeepEqual(FINAL_CHAIN_SPEC.bankOrder, FINAL_CHAIN_SPEC.expectedOrder);
-  assert.deepEqual(
-    FINAL_CHAIN_SPEC.expectedOrder.map((id) => fragmentFormulaById.get(id)),
-    expectedFormulas,
-  );
+  assert.match(FINAL_CHAIN_SPEC.entry.label, /L4 VERIFIED/);
+  assert.match(FINAL_CHAIN_SPEC.entry.formula, /필수\(허용\(판단\(인간\)\)\)/);
+  assert.doesNotMatch(FINAL_CHAIN_SPEC.entry.formula, /관측가설/);
+  FINAL_CHAIN_SPEC.expectedOrder.forEach((id, index) => {
+    assert.match(
+      fragmentFormulaById.get(id),
+      new RegExp(expectedFormulas[index].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+      `${id} must retain the recovered answer inside its carried premise chain`,
+    );
+  });
   assert.deepEqual(FINAL_CHAIN_REQUIRED_CRITERIA, [
     "new_thought",
     "confirmation",
@@ -92,6 +98,7 @@ test("the six-layer finale carries recovered thoughts forward before unlocking o
   assert.match(app, /if \(number === SEQUENTIAL_BLOCK_SPECS\.length\) \{\s*beginFinalChainSequence\(\)/);
   assert.match(app, /!state\.finalChainCompleted \|\|[\s\S]*final output transfer unavailable/);
   assert.match(app, /state\.finalChainCompleted[\s\S]*renderChapterInterpretationHtml[\s\S]*renderFinalOutputDownloadHtml/);
+  assert.match(app, /startSequentialBlockProgress\([\s\S]*seedSequentialCarryInPremises\(prefix, currentSpec\)/);
 });
 
 test("the final chain accepts rearrangement and only validates the canonical order", () => {

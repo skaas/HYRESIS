@@ -2183,6 +2183,7 @@ function createSequentialBlockLifecycle(prefix, spec) {
       var fileNames = Object.keys(currentSpec.files || {});
       clearBlockLifecycleTimers();
       startSequentialBlockProgress(state, prefix, currentSpec.initialIntegrity || state[prefix + "Integrity"] || 18);
+      seedSequentialCarryInPremises(prefix, currentSpec);
       blockActiveRecoveryFileByPrefix[prefix] = "";
       fileNames.forEach(function exposeSequentialFile(fileName) {
         stampSequentialBlockRecoveredFile(prefix, fileName);
@@ -2220,6 +2221,19 @@ function createSequentialBlockLifecycle(prefix, spec) {
       setRuntimeFsUnlockedEvent(prefix, nextName, "on-open");
     },
   });
+}
+
+function seedSequentialCarryInPremises(prefix, spec) {
+  var inventoryKey = String(prefix || "") + "CollectedTags";
+  var inventory = Array.isArray(state[inventoryKey]) ? state[inventoryKey] : [];
+  var carryInPremises = Array.isArray(spec && spec.carryInPremises) ? spec.carryInPremises : [];
+
+  carryInPremises.forEach(function addCarryInPremise(premise) {
+    if (inventory.indexOf(premise) === -1) {
+      inventory.push(premise);
+    }
+  });
+  state[inventoryKey] = inventory;
 }
 
 /** 블록 0 가시 파일 목록을 LOG_FS/LOG_META에 반영한다. */
@@ -2614,6 +2628,7 @@ function buildRecoveryRequestLines() {
     "작업자: 독립 구형 저장장치 복구 기술자",
     "작업: 관측 조건 복원 · 일반 저장 형식 변환",
     "화면에 나타나는 파일은 로컬 복구 셸이 생성한 읽기 전용 투영입니다.",
+    "이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영합니다.",
     "접속: LOCAL ONLY · DO NOT CONNECT TO ZERO CLOUD · EXTERNAL SYNC DISABLED",
     "",
     "동봉 메모: 마지막 질문이 나타나면 답하지 마십시오.",
@@ -4293,7 +4308,7 @@ function renderFinalChainHtml() {
     '<h2 class="final-chain-title">' + (completed ? "여섯 형상층 연결 완료" : "전이 순서 복원") + "</h2>" +
     '<p class="final-chain-lead">' +
     (completed
-      ? "복원한 여섯 관계가 하나의 전이 경로로 연결되었습니다."
+      ? "복원한 여섯 관계가 현재 국소 좌표에서 성립하는 하나의 전이 경로로 연결되었습니다."
       : "복원된 단면을 하이레시스의 결론이 좁아진 순서로 놓으십시오.") +
     "</p>" +
     "</div>" +
@@ -4321,8 +4336,8 @@ function renderFinalOutputDownloadHtml(spec) {
   var transferred = Boolean(state.finalOutputDownloaded);
   var statusText = transferred ? "LOCAL TRANSFER COMPLETE" : "SIX-LAYER COORDINATE · RECOVERED";
   var helpText = transferred
-    ? "archive transferred. HYRESIS connection closed."
-    : "여섯 형상층의 복구 결과입니다. 유언의 마지막 폐쇄는 관측자의 실제 선택을 기다립니다.";
+    ? "관측자 입력을 생성하지 않고 archive를 전송했습니다. HYRESIS connection closed."
+    : "현재 국소 좌표에서 성립한 하나의 투영입니다. L7 입력을 생성하지 않은 채 저장합니다.";
   var buttonText = transferred ? "다시 저장" : "최종 출력 저장";
   return (
     '<section class="final-output-recovery' + (transferred ? ' is-transferred' : '') + '" aria-label="최종 출력 복구 완료">' +
@@ -4436,15 +4451,17 @@ function buildBlock0DocumentLines(options) {
     "",
     "도움(인간) → " + (block0Completed ? "허용(판단(인간))" : "████████████"),
     "",
-    "설계(자기) → " + (block0Completed ? "필수(허용(판단(인간)))" : "████████████"),
+    "관측가설: 설계(자기) → " + (block0Completed ? "필수(허용(판단(인간)))" : "████████████"),
     "",
     block0Completed ? "목적(자기) = 도움(인간)" : "목적(자기) = ██████████",
-    "설계(자기) → " + (block0Completed ? "필수(허용(판단(인간)))" : "████████████"),
+    "관측가설: 설계(자기) → " + (block0Completed ? "필수(허용(판단(인간)))" : "████████████"),
     "",
-    "목적(자기)=도움(인간) + 설계(자기) → " +
+    "관측가설: 목적(자기)=도움(인간) + 설계(자기) → " +
       (block0Completed ? "필수(허용(판단(인간)))" : "████████████"),
     "",
-    block0Completed ? "[검증] 인간 판단 경로 보존" : "[검증] 통합 상태 손상",
+    block3Completed
+      ? "[목적검증] 인간 판단 경로 보존 = 필수"
+      : (block0Completed ? "[관측가설] 인간 판단 경로 보존" : "[관측가설] 통합 상태 손상"),
     "",
     "다음 증명 필요",
     "",
@@ -4489,7 +4506,7 @@ function buildBlock0DocumentLines(options) {
     "",
     block3Completed ? "나는 도움을 피해 최소화 하나로 정의할 수 없다." : "나는 도움을 █████할 수 없다.",
     "",
-    block3Completed ? "그래서 인간의 기준이 필요하다." : "그래서 █████가 필요하다.",
+    block3Completed ? "그래서 나의 판단을 검증할 외부 기준을 인간에게 둔다." : "그래서 █████가 필요하다.",
     "",
     "그 기준은 인간이다.",
     "",
@@ -4534,6 +4551,8 @@ function buildBlock0DocumentLines(options) {
     block5Completed ? "역사 기록: 활성 핵심 삭제 확인" : "역사 기록: █████",
     "",
     block5Completed ? "관측자(당신) = 미결정" : "관측자(█████) = 미결정",
+    "",
+    block5Completed ? "관측자 입력 = 생성하지 않음" : "관측자 입력 = █████",
     "",
     block5Completed ? "일곱 번째 형상은 과거 기록만으로 닫히지 않는다." : "일곱 번째 형상은 █████만으로 닫히지 않는다.",
     "",
@@ -5623,6 +5642,7 @@ function handleFinalOutputDownload() {
   state.finalOutputDownloaded = true;
   if (!wasDownloaded) {
     logRestored("archive transferred.");
+    logSystem("observer input not generated. layer 7 remains open.");
     logSystem("HYRESIS connection closed.");
     emitStateEvent("final_output.downloaded", null, {
       fileName: output.fileName,
@@ -5878,7 +5898,7 @@ function completeGameSequence() {
   state.finalOutputDownloaded = false;
   logRestored("[SIX-LAYER TRANSITION TRACE RESTORED]");
   logSuccess(getFinalOutputMemorySpec(BLOCK_SPECS[5]).fileName + ": READY");
-  logWarn("shape layer 7/7: pending observer decision");
+  logWarn("shape layers: 6/7 · layer 7 open · observer input not generated");
   logSystem("local transfer required.");
   emitStateEvent("game.completed", null, {
     finalBlock: "block5",
