@@ -4068,10 +4068,13 @@ function renderWorldObserverNoteHtml(prefix) {
     : "";
 
   return (
-    '<aside class="world-observer-note" aria-label="연속성 감사관의 비공개 관측 일지">' +
+    '<details class="world-observer-note" aria-label="연속성 감사관의 비공개 관측 일지">' +
     '<div class="world-observer-note-rule" aria-hidden="true"></div>' +
-    '<div class="world-observer-note-head">' +
+    '<summary class="world-observer-note-summary">' +
     '<span class="world-observer-note-kicker">CONTINUITY AUDIT · PRIVATE NOTE</span>' +
+    "</summary>" +
+    '<div class="world-observer-note-content">' +
+    '<div class="world-observer-note-head">' +
     '<span class="world-observer-note-sequence">' + escapeChapterInterpretationText(note.sequence) + "</span>" +
     "</div>" +
     '<div class="world-observer-note-meta">' +
@@ -4081,7 +4084,8 @@ function renderWorldObserverNoteHtml(prefix) {
     '<h3 class="world-observer-note-title">' + escapeChapterInterpretationText(note.title) + "</h3>" +
     '<div class="world-observer-note-body">' + paragraphHtml + "</div>" +
     annotationHtml +
-    "</aside>"
+    "</div>" +
+    "</details>"
   );
 }
 

@@ -171,11 +171,29 @@ test("completed blocks reconnect their first-person entries to the full manuscri
 
 test("the document trace expands without a nested scrollbar", () => {
   const manuscriptRule = styles.match(/\.block0-manuscript\s*\{([^}]*)\}/)?.[1] || "";
+  const interpretationRule = styles.match(/\.chapter-interpretation\s*\{([^}]*)\}/)?.[1] || "";
 
   assert.match(manuscriptRule, /height:\s*auto/);
   assert.match(manuscriptRule, /overflow:\s*visible/);
   assert.doesNotMatch(manuscriptRule, /max-height|overflow-y:\s*auto/);
+  assert.match(interpretationRule, /max-height:\s*none/);
+  assert.match(interpretationRule, /overflow:\s*visible/);
+  assert.doesNotMatch(interpretationRule, /overflow-y:\s*auto/);
   assert.match(styles, /\.block0-clause:has\(\.block0-manuscript\)\s*\{\s*position:\s*static/);
+  assert.match(styles, /\.block0-panel:has\(\.block0-clause\.is-goal-complete\) \.block0-status\s*\{\s*display:\s*none/);
+  assert.match(app, /<details class="world-observer-note"/);
+  assert.match(app, /world-observer-note-summary/);
+});
+
+test("the fusion dock stays visible while only the inventory scrolls", () => {
+  const shelfRule = styles.match(/\.block0-tool-shelf\s*\{([^}]*)\}/)?.[1] || "";
+
+  assert.match(shelfRule, /overflow:\s*hidden/);
+  assert.doesNotMatch(shelfRule, /overflow-y:\s*auto/);
+  assert.match(styles, /\.block0-inventory\s*\{[^}]*max-height:/s);
+  assert.match(styles, /\.block0-inventory\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(styles, /#block0-fusion-group\s*\{[^}]*align-self:\s*start/s);
+  assert.match(styles, /grid-template-areas:\s*"fusion"\s*"inventory"/);
 });
 
 test("the workbench keeps the next action visible and removes redundant chrome", () => {

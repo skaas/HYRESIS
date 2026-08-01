@@ -970,13 +970,14 @@ button.preview-dialogue-speaker.is-active {
 }
 
 .block0-tool-shelf {
+  --block0-tool-shelf-max-height: min(42vh, 330px);
   border-top: 1px solid rgba(65, 101, 99, 0.52);
   background: rgba(7, 15, 16, 0.98);
   padding: 8px clamp(12px, 1.4vw, 20px) 10px;
   display: grid;
   gap: 7px;
-  max-height: min(42vh, 330px);
-  overflow-y: auto;
+  max-height: var(--block0-tool-shelf-max-height);
+  overflow: hidden;
   box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.18);
 }
 
@@ -996,6 +997,22 @@ button.preview-dialogue-speaker.is-active {
   grid-template-columns: minmax(220px, 0.85fr) minmax(300px, 1.15fr);
   gap: 10px;
   align-items: start;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.block0-tool-group {
+  min-width: 0;
+  min-height: 0;
+}
+
+#block0-inventory-group {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+#block0-fusion-group {
+  align-self: start;
 }
 
 .block0-tool-shelf .block0-title {
@@ -1009,6 +1026,16 @@ button.preview-dialogue-speaker.is-active {
   align-items: flex-start;
   align-content: flex-start;
   gap: 6px;
+}
+
+.block0-inventory {
+  max-height: calc(var(--block0-tool-shelf-max-height) - 58px);
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding-right: 4px;
 }
 
 .block0-fusion-dock {
@@ -2001,8 +2028,8 @@ button.preview-dialogue-speaker.is-active {
 }
 
 .chapter-interpretation {
-  max-height: 54vh;
-  overflow-y: auto;
+  max-height: none;
+  overflow: visible;
   border: 1px solid rgba(95, 186, 151, 0.58);
   background:
     radial-gradient(circle at 100% 0%, rgba(82, 153, 126, 0.12), transparent 42%),
@@ -2195,9 +2222,46 @@ button.preview-dialogue-speaker.is-active {
   background:
     linear-gradient(135deg, rgba(86, 66, 34, 0.16), transparent 42%),
     rgba(18, 18, 16, 0.82);
-  padding: 17px 17px 16px 20px;
+  padding: 0;
   color: #d9d2c2;
   box-shadow: inset 0 1px 0 rgba(255, 239, 199, 0.04);
+}
+
+.world-observer-note-summary {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 10px 14px 10px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.world-observer-note-summary::-webkit-details-marker {
+  display: none;
+}
+
+.world-observer-note-summary::after {
+  content: "열기";
+  color: #8f846e;
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.world-observer-note[open] .world-observer-note-summary {
+  border-bottom: 1px solid rgba(184, 155, 102, 0.2);
+}
+
+.world-observer-note[open] .world-observer-note-summary::after {
+  content: "접기";
+}
+
+.world-observer-note-content {
+  padding: 14px 17px 16px 20px;
 }
 
 .world-observer-note-rule {
@@ -2969,7 +3033,17 @@ button.preview-dialogue-speaker.is-active {
 }
 
 .block0-clause.is-goal-complete {
-  border-color: #5fba97;
+  border-color: transparent;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.block0-panel:has(.block0-clause.is-goal-complete) .workbench-action {
+  display: none;
+}
+
+.block0-panel:has(.block0-clause.is-goal-complete) .block0-status {
+  display: none;
 }
 
 .block0-clause.is-goal-clear {
@@ -3826,8 +3900,27 @@ button.preview-dialogue-speaker.is-active {
 }
 
 @media (max-width: 1000px) {
+  .block0-tool-shelf {
+    --block0-tool-shelf-max-height: min(52vh, 380px);
+  }
+
   .block0-tool-grid {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "fusion"
+      "inventory";
+  }
+
+  #block0-fusion-group {
+    grid-area: fusion;
+  }
+
+  #block0-inventory-group {
+    grid-area: inventory;
+  }
+
+  .block0-inventory {
+    max-height: min(16vh, 120px);
   }
 }
 
@@ -3867,7 +3960,8 @@ button.preview-dialogue-speaker.is-active {
   }
 
   .block0-tool-shelf {
-    max-height: 44vh;
+    --block0-tool-shelf-max-height: min(52vh, 380px);
+    max-height: var(--block0-tool-shelf-max-height);
   }
 
   .investigation-row-header,
