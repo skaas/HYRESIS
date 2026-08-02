@@ -8,6 +8,11 @@ export const BLOCK2_SPEC = {
   title: "닫히지 않은 미래",
   rootPath: "/하이레시스/복구됨/block-2",
   carryInPremises: ["정의불가(자기, 자기)"],
+  sourceBoundary: {
+    driveFiles: ["새벽배송-단체통화.log", "퇴원상담-투약기.log"],
+    requesterFiles: ["금요일-발주내역.log"],
+    mountNotice: "자료 출처: 초기형 드라이브 국소 투영 2건 · 의뢰인 동봉 사후 대조 자료 1건",
+  },
   profiles: CHARACTER_PROFILES,
   files: {
     "새벽배송-단체통화.log": {
@@ -47,18 +52,20 @@ export const BLOCK2_SPEC = {
       ],
     },
     "금요일-발주내역.log": {
-      path: "/하이레시스/복구됨/block-2/금요일-발주내역.log",
+      path: "/하이레시스/동봉자료/C-17/block-2/금요일-발주내역.log",
+      sourceLabel: "의뢰인 동봉 사후 대조 자료",
+      privacyLabel: "소유자 공유본 · 로컬 별칭 적용",
       participants: ["최명숙", "이지안"],
       lines: [
-        "[16:45] [ZD-UPLOAD / C-17 · DOWN+193D · STATIC ORDER MODEL / 식당 자동 발주 화면. 다음 금요일 예상 폐기량이 0으로 표시된다.]",
+        "[16:45] [REQUESTER ATTACHMENT / OWNER-SHARED C-17 EXPORT / DOWN+193D · STATIC ORDER MODEL / 식당 자동 발주 화면. 다음 금요일 예상 폐기량이 0으로 표시된다.]",
         "[16:46] 최명숙: \"금요일은 남는 재료가 하나도 없다네. 그대로 주문할까?\"",
         "[16:47] 이지안: \"이번 주 금요일에는 골목 축제가 취소됐잖아요. 화면은 평소 금요일만 보고 있어요.\"",
         "[16:48] 최명숙: \"그러네. 지난 장부만 맞춘 숫자였구나. 양을 줄여서 내가 확인할게.\"",
-        "[16:49] 이지안: \"예전 기록이 틀린 건 아니지만, 예전 기록만으로 이번 주까지 맞다고 할 수는 없었어요.\"",
+        "[16:49] 이지안: \"지난 금요일들에는 맞았겠지만, 이번 주까지 맞는 건 아니었네요.\"",
         "[16:50] [발주 상태: 자동 확정 취소 / 수동 확인 대기]",
-        "hashline=sha256:64063ddbb97618a4252bb67f518f5e681040cb4dfe10f2e9356260511eae5bcf",
+        "hashline=sha256:919963d353be17cd0eee120529897dc61c2ebaa65804b09fde47c195d97b7817",
       ],
-      candidates: [{ text: "예전 기록만으로 이번 주까지 맞다고 할 수는 없었어요", tag: "내부증명불가" }],
+      candidates: [{ text: "지난 금요일들에는 맞았겠지만, 이번 주까지 맞는 건 아니었네요", tag: "내부증명불가" }],
     },
   },
   synthesisRules: [

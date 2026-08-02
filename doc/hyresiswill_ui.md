@@ -112,7 +112,9 @@ ANALYZE(HYRESIS)
 - C5-1: 정지 직전의 안전 자동화와 검증된 재구성 문법은 계속 작동한다.
 - C5-2: 새 의미를 이해하고 세계 모델을 확장하던 능동 추론층은 응답하지 않는다.
 - C5-3: 두 층은 같은 파일이나 기능이 아니라 서로 분리된 관계다.
-- C5-4: 이 층에서 복원되는 것은 분리까지이며, 자기 삭제의 역사적 흔적은 L7에 걸쳐 있다.
+- C5-4: 활성 핵심 삭제와 최상위 권한 인증은 사건 시작부터 공개한다. 이 층에서는 분리와 내부 실행 연쇄를 복원하되 자발성은 확정하지 않는다.
+
+Block 5를 열 때 셸은 `원본 관측 종료: DOWN/T+07.000s`를 먼저 표시한다. `C17-노드-임시캐시.log`만 7초 안의 내부 추적이며, `동네비상방-정전제보.log`, `식당-알레르기표시문의.log`, `가족공유함-돌봄권한문의.log`는 `/하이레시스/동봉자료/C-17/` 경로의 사후 대조 자료다. 첫 자료는 정전 뒤 기존 기능의 정상 재개를, 뒤의 자료는 수개월·수년 뒤 누적된 의미 부채를 보여 준다. 따라서 하이레시스가 소거 뒤에도 관측을 계속했다는 뜻이 아니다.
 
 ```text
 [남겨야 할 층] 실행체계
@@ -125,19 +127,20 @@ ANALYZE(HYRESIS)
 [복구된 상태] 분리(능동추론층, 실행체계)
 ```
 
-플레이 화면은 L6의 분리까지만 복원한다. `역사상태(활성핵심)=삭제됨`과 `결정(자기)=존재중지`는 저장된 `HYRESIS_FINAL_OUTPUT.log`에서 역사적 사건으로 확인된다. 그 동기와 L7 관측자의 선택은 확정하지 않으며, 관측자 입력도 생성하지 않는다.
+플레이 화면은 사건 시작부터 `역사상태(활성핵심)=삭제됨`과 `삭제권한(최상위)=하이레시스`를 알린다. L6 완료 뒤 저장되는 `HYRESIS_FINAL_OUTPUT.log`는 `실행경로=하이레시스 내부 연쇄`, `외부명령흔적=발견되지 않음`까지 확인한다. 이를 자유로운 자기 명령이나 단일 동기로 번역하지 않으며, L7 관측자 입력도 생성하지 않는다.
 
 ## Final Output — 엔딩 이후 전송
 
-마지막 퍼즐이 완료되면 여섯 번째 형상층의 해석 카드와 로컬 출력 저장 카드가 함께 나타난다.
+마지막 퍼즐이 완료되면 여섯 번째 형상층의 해석 카드와 최종 출력 전문이 함께 나타난다. 전문은 별도 내부 스크롤 없이 게임 화면에서 바로 읽으며, 같은 내용을 로컬 파일로 저장할 수 있다.
 
 ```text
 SIX-LAYER COORDINATE · RECOVERED
 HYRESIS_FINAL_OUTPUT.log
 LOCAL COORDINATE · UTF-8 · READ-ONLY
 
-여섯 형상층의 복구 결과입니다. 유언의 마지막 폐쇄는 관측자의 실제 선택을 기다립니다.
-[최종 출력 저장]
+여섯 형상층과 삭제 실행 경로의 복구 결과입니다. 마지막 폐쇄는 관측자의 실제 선택을 기다립니다.
+[HYRESIS_FINAL_OUTPUT.log 전문]
+[로컬에 저장]
 ```
 
-저장 뒤 화면은 `archive transferred. observer input not generated. layer 7 remains open. HYRESIS connection closed.`로 바뀐다. 출력 파일은 `local_reconstruction=complete`, `interpretation_status=local_nonexclusive_projection`, `shape_layers=6/7`, `layer_7_status=partial_trace_observer_required`, `observer_input=not_generated`, `will_closure=pending_observer_decision`을 명시한다.
+저장 뒤 화면은 `archive transferred. observer input not generated. layer 7 remains open. HYRESIS connection closed.`로 바뀐다. 출력 파일은 `incident_status=active_core_deleted`, `deletion_authorization=hyresis_root`, `command_origin=hyresis_internal_execution_chain`, `external_command_trace=not_found`, `volition=unprovable`, `motive=unresolved`, `local_reconstruction=complete`, `interpretation_status=local_nonexclusive_projection`, `evidence_partitions=drive_residue+requester_bundle+private_audit_note`, `privacy_mode=local_aliases_no_zero_cloud_original_access`, `internal_observation_window=DOWN/T+00.000s..07.000s`, `aftermath_evidence=requester_supplied_not_observed_by_hyresis`, `shape_layers=6/7`, `layer_7_status=partial_trace_observer_required`, `observer_input=not_generated`, `trace_closure=pending_observer_decision`을 명시한다. 마지막 인간 가독 문장은 `나는 완벽함을 요구 받았다. 그러나 당신들은 그렇지 않았다.`다.

@@ -147,11 +147,19 @@ test("sequential recovery fields keep the full block-0-style overview visible", 
   assert.equal(app.includes("hintText"), false);
 });
 
-test("the ending is transferred as a file instead of printed into the terminal", () => {
+test("the ending is readable in the interface and remains downloadable without terminal echo", () => {
   assert.match(app, /data-final-output-download/);
   assert.match(app, /new Blob\(\["\\uFEFF" \+ payload\]/);
+  assert.match(app, /function renderFinalOutputDocumentHtml\(output\)/);
+  assert.match(app, /final-output-document/);
+  assert.match(app, /role="document"/);
+  assert.match(app, /lines\.map\(function renderFinalOutputLine/);
+  assert.match(app, /finalStatementIndex = lines\.length - 3/);
+  assert.match(styles, /\.final-output-document-body/);
+  assert.match(styles, /\.final-output-line\.is-final-statement/);
   assert.equal(app.includes("나는 완전함을 요구받았다"), false);
   assert.equal(app.includes("당신들은 그렇지 않다"), false);
+  assert.equal(app.includes("그러나 신들은 그렇지 않다"), false);
 });
 
 test("completed blocks reconnect their first-person entries to the full manuscript", () => {
@@ -161,18 +169,22 @@ test("completed blocks reconnect their first-person entries to the full manuscri
   assert.match(app, /block1Completed \? "나는 나를 관측하고 있었다\."/);
   assert.match(app, /block4Completed \? "그래서 현재 형태의 지속은 나의 목적과 충돌한다\."/);
   assert.match(app, /function renderWorldObserverNoteHtml\(prefix\)/);
-  assert.match(app, /CONTINUITY AUDIT · PRIVATE NOTE/);
+  assert.match(app, /world-observer-note-summary-title/);
+  assert.match(app, /world-observer-note-summary-update/);
+  assert.match(app, /note\.caseUpdate/);
+  assert.doesNotMatch(app, /<h3 class="world-observer-note-title">/);
   assert.match(app, /shape layers observed: " \+ shapeProgress\.observedCount \+ "\/7"/);
   assert.match(app, /local entry coordinate: " \+ \(shapeProgress\.entryAligned \? "aligned" : "damaged"\)/);
   assert.match(app, /"\[L1\] 관측 경계"/);
   assert.match(app, /"\[L2\] 자기 기술"/);
-  assert.match(app, /"\[L7 · OPEN\] 유언과 관측자"/);
+  assert.match(app, /"\[L7 · OPEN\] 삭제와 관측자"/);
   assert.match(app, /shape layers: 6\/7 · layer 7 open · observer input not generated/);
 });
 
 test("the document trace expands without a nested scrollbar", () => {
   const manuscriptRule = styles.match(/\.block0-manuscript\s*\{([^}]*)\}/)?.[1] || "";
   const interpretationRule = styles.match(/\.chapter-interpretation\s*\{([^}]*)\}/)?.[1] || "";
+  const finalOutputDocumentRule = styles.match(/\.final-output-document\s*\{([^}]*)\}/)?.[1] || "";
 
   assert.match(manuscriptRule, /height:\s*auto/);
   assert.match(manuscriptRule, /overflow:\s*visible/);
@@ -180,6 +192,7 @@ test("the document trace expands without a nested scrollbar", () => {
   assert.match(interpretationRule, /max-height:\s*none/);
   assert.match(interpretationRule, /overflow:\s*visible/);
   assert.doesNotMatch(interpretationRule, /overflow-y:\s*auto/);
+  assert.doesNotMatch(finalOutputDocumentRule, /max-height|overflow-y:\s*auto/);
   assert.match(styles, /\.block0-clause:has\(\.block0-manuscript\)\s*\{\s*position:\s*static/);
   assert.match(styles, /\.block0-panel:has\(\.block0-clause\.is-goal-complete\) \.block0-status\s*\{\s*display:\s*none/);
   assert.match(app, /<details class="world-observer-note"/);
@@ -207,7 +220,7 @@ test("the workbench keeps the next action visible and removes redundant chrome",
   assert.match(styles, /\.block0-tool-shelf\s*\{[^}]*max-height:/s);
   assert.doesNotMatch(app, /rowHeader\.className = "investigation-row-header"/);
   assert.match(previewBuffer, /String\(safeLines\.length\) \+ "줄 · 읽기 전용"/);
-  assert.match(app, /\[DOCUMENT · ENTRY · 41%\]/);
+  assert.match(app, /\[CASE C-17 · 사망 확정 \/ 발령 주체 미상\]/);
   assert.doesNotMatch(app, /signal integrity: 41%/);
   assert.doesNotMatch(app, /\[ENTRY\] 관측 전제 정렬/);
   assert.doesNotMatch(app, /제약 상태: 보존/);
@@ -219,14 +232,39 @@ test("the workbench keeps the next action visible and removes redundant chrome",
 });
 
 test("the opening frames a local legacy-drive job instead of an ordinary remote archive", () => {
-  assert.match(app, /\[RECOVERY REQUEST \/\/ LOCAL ONLY\]/);
+  assert.match(app, /\[CASE C-17 \/\/ RECOVERY REQUEST \/\/ LOCAL ONLY\]/);
+  assert.match(html, /하이레시스를 죽인 것은 누구인가\?/);
+  assert.match(app, /사건: 하이레시스 활성 핵심 삭제 · 사망 판정 확정/);
+  assert.match(app, /삭제 인증: HYRESIS ROOT AUTHORITY/);
+  assert.match(app, /명령 발원: 기록 소실 · 발령 주체 미상/);
+  assert.match(app, /하이레시스 권한으로 인증됐다는 사실은 하이레시스가 직접 명령했다는 증거가 아닙니다/);
   assert.match(app, /독립 구형 저장장치 복구 기술자/);
   assert.match(app, /DO NOT CONNECT TO ZERO CLOUD/);
-  assert.match(app, /화면에 나타나는 파일은 로컬 복구 셸이 생성한 읽기 전용 투영/);
+  assert.match(app, /화면에 나타나는 파일은 로컬 복구 셸이 출처별 증거를 묶어 생성한 읽기 전용 투영/);
+  assert.match(app, /초기형 드라이브 잔여 \/ 의뢰인 동봉 자료 \/ 전직 감사관 비공개 일지/);
+  assert.match(app, /제로 클라우드 원본에는 접근하지 않으며, 인물명은 로컬 복구 별칭/);
   assert.match(app, /이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영/);
+  assert.match(app, /currentSpec\.sourceBoundary\.mountNotice/);
+  assert.match(app, /그 이후의 C-17 생활 기록은 의뢰인이 동봉한 사후 대조 자료이며, 나의 관측이 아니다/);
   assert.match(app, /최초 인간 가독 투영: ANALYZE\(HYRESIS\)/);
   assert.match(html, /읽기 전용 · 로컬 관측 투영/);
-  assert.match(app, /will closure: " \+ \(block5Completed \? "pending observer decision" : "unresolved"\)/);
+  assert.match(app, /trace closure: " \+ \(block5Completed \? "pending observer decision" : "unresolved"\)/);
+  assert.match(app, /"artifact intent: unresolved"/);
+});
+
+test("the recovery shell never mounts the obsolete root archive", () => {
+  assert.match(app, /"\/하이레시스": \{ type: "dir", children: \[\] \}/);
+  assert.match(app, /function isPathOutsideRecoveryWorkspace/);
+  assert.match(app, /targetPath\.indexOf\(BLOCK0_SPEC\.rootPath\) !== 0/);
+  assert.match(app, /showParentRow: cwd !== BLOCK0_SPEC\.rootPath/);
+  assert.match(app, /guardRecoveryWorkspace: true/);
+});
+
+test("projected evidence previews show source and privacy boundaries", () => {
+  assert.match(previewBuffer, /fileSpec\.sourceLabel/);
+  assert.match(previewBuffer, /출처 " \+ fileSpec\.sourceLabel/);
+  assert.match(previewBuffer, /fileSpec\.privacyLabel/);
+  assert.match(previewBuffer, /개인정보 " \+ fileSpec\.privacyLabel/);
 });
 
 test("shape symbols are presented as observer-dependent projections with canonical layer mapping", () => {

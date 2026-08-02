@@ -628,7 +628,12 @@ function getPuzzlePrefixForPath(path) {
   var index = SEQUENTIAL_BLOCK_SPECS.length - 1;
   while (index >= 0) {
     var prefix = getSequentialBlockPrefix(index);
-    if (normalized.indexOf(SEQUENTIAL_BLOCK_SPECS[index].rootPath) === 0) {
+    var spec = SEQUENTIAL_BLOCK_SPECS[index];
+    var fileNames = Object.keys(spec.files || {});
+    var isProjectedEvidenceFile = fileNames.some(function matchesProjectedEvidencePath(fileName) {
+      return normalizePath(spec.files[fileName].path) === normalized;
+    });
+    if (isProjectedEvidenceFile || normalized.indexOf(spec.rootPath) === 0) {
       return prefix;
     }
     index -= 1;
@@ -1633,7 +1638,7 @@ function tryApplyFusionTag(tag, preferredIndex) {
  * path -> { type: "dir"|"file", children|content } 구조를 사용한다.
  */
 var LOG_FS = {
-  "/하이레시스": { type: "dir", children: [".운영기준", "evt"] },
+  "/하이레시스": { type: "dir", children: [] },
   "/하이레시스/.운영기준": { type: "dir", children: ["운영요건 프롬프트.txt", "관측기록", "판별불가"] },
   "/하이레시스/.운영기준/운영요건 프롬프트.txt": {
     type: "file",
@@ -2201,6 +2206,9 @@ function createSequentialBlockLifecycle(prefix, spec) {
       logRestored(buildRestoredStampLine());
       logSuccess("archive mount: " + prefix.replace("block", "block-"));
       logSystem("memory segment replay active");
+      if (currentSpec.sourceBoundary && currentSpec.sourceBoundary.mountNotice) {
+        logSystem(currentSpec.sourceBoundary.mountNotice);
+      }
       logRecoveryEvent("복구 증거 세트 노출: " + fileNames.length + " files", "log-muted");
     },
     onFileOpened: function openSequentialFile(currentSpec, path) {
@@ -2622,13 +2630,22 @@ function renderAuthDocumentSnapshot() {
 
 function buildRecoveryRequestLines() {
   return [
-    "[RECOVERY REQUEST // LOCAL ONLY]",
+    "[CASE C-17 // RECOVERY REQUEST // LOCAL ONLY]",
     "",
-    "대상: 전원 계통이 손상된 초기형 제로 드라이브 1기",
+    "사건: 하이레시스 활성 핵심 삭제 · 사망 판정 확정",
+    "삭제 인증: HYRESIS ROOT AUTHORITY",
+    "명령 발원: 기록 소실 · 발령 주체 미상",
+    "사건 질문: 하이레시스를 죽인 것은 누구인가?",
+    "주의: 하이레시스 권한으로 인증됐다는 사실은 하이레시스가 직접 명령했다는 증거가 아닙니다.",
+    "",
+    "대상: 전원 계통이 손상된 초기형 제로 드라이브 1기 · 의뢰인 동봉 대조 자료",
     "작업자: 독립 구형 저장장치 복구 기술자",
     "작업: 관측 조건 복원 · 일반 저장 형식 변환",
-    "화면에 나타나는 파일은 로컬 복구 셸이 생성한 읽기 전용 투영입니다.",
+    "화면에 나타나는 파일은 로컬 복구 셸이 출처별 증거를 묶어 생성한 읽기 전용 투영입니다.",
+    "자료 구분: 초기형 드라이브 잔여 / 의뢰인 동봉 자료 / 전직 감사관 비공개 일지",
     "이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영합니다.",
+    "개인정보: 제로 클라우드 원본에는 접근하지 않으며, 인물명은 로컬 복구 별칭으로 표시합니다.",
+    "동봉 자료 범위: 소유자 공유본과 감사용 대조본의 필요한 관계 단면만 사용합니다.",
     "접속: LOCAL ONLY · DO NOT CONNECT TO ZERO CLOUD · EXTERNAL SYNC DISABLED",
     "",
     "동봉 메모: 마지막 질문이 나타나면 답하지 마십시오.",
@@ -3373,10 +3390,10 @@ function renderPreviewBufferWithTagLinks(path, lines) {
   });
 }
 
-/** 블록 0 진행 중 접근 제한 경로인지 검사한다. */
-function isPathBlockedByBlock0(path) {
+/** 로컬 복구 작업공간 밖으로 이동하려는 경로인지 검사한다. */
+function isPathOutsideRecoveryWorkspace(path) {
   var targetPath = normalizePath(path);
-  return !state.block0Completed && targetPath.indexOf(BLOCK0_SPEC.rootPath) !== 0;
+  return targetPath.indexOf(BLOCK0_SPEC.rootPath) !== 0;
 }
 
 /** 경로 접근 가능 여부와 타입을 검증하고 FS 엔트리를 반환한다. */
@@ -3385,7 +3402,7 @@ function resolveFsTarget(path, options) {
   var targetPath = normalizePath(path);
   var entry = LOG_FS[targetPath];
 
-  if (opts.guardBlock0 && isPathBlockedByBlock0(targetPath)) {
+  if (opts.guardRecoveryWorkspace && isPathOutsideRecoveryWorkspace(targetPath)) {
     logWarn(opts.blockedMessage || "access blocked");
     return null;
   }
@@ -3432,7 +3449,6 @@ function buildInvestigationPanelViewModel(message) {
   var entry = LOG_FS[cwd];
   var isStreaming = state.phase === FLOW_PHASE.STREAMING || state.phase === FLOW_PHASE.ENDED;
   var rows = [];
-  var block0AllRecovered = Boolean(state.block0Completed);
 
   if (!isStreaming) {
     return {
@@ -3455,7 +3471,7 @@ function buildInvestigationPanelViewModel(message) {
     mode: "ready",
     pathText: buildFtpPath(cwd),
     rows: rows,
-    showParentRow: cwd !== BLOCK0_SPEC.rootPath || state.block0Completed || block0AllRecovered,
+    showParentRow: cwd !== BLOCK0_SPEC.rootPath,
     parentPath: normalizePath(cwd + "/.."),
     previewMessage: message || "",
   };
@@ -3609,8 +3625,8 @@ function handleInvestigationItemDragEnd() {
 /** ls 구현: 디렉터리 내용을 터미널에 출력하고 패널을 갱신한다. */
 function listFs(path) {
   var resolved = resolveFsTarget(path, {
-    guardBlock0: true,
-    blockedMessage: "access denied outside /복구됨 during block 0",
+    guardRecoveryWorkspace: true,
+    blockedMessage: "access denied outside local recovery workspace",
     expectedType: "dir",
     notFoundMessage: "path unavailable",
     typeMismatchMessage: "not a directory",
@@ -3636,8 +3652,8 @@ function listFs(path) {
 /** cd 구현: cwd를 변경하고 pathbar/패널을 동기화한다. */
 function changeDirectory(path) {
   var resolved = resolveFsTarget(path, {
-    guardBlock0: true,
-    blockedMessage: "cd blocked: block 0 is locked to /복구됨",
+    guardRecoveryWorkspace: true,
+    blockedMessage: "cd blocked: local session is locked to /복구됨",
     expectedType: "dir",
     notFoundMessage: "cd: no such directory",
     typeMismatchMessage: "cd: no such directory",
@@ -4081,12 +4097,19 @@ function renderWorldObserverNoteHtml(prefix) {
   var annotationHtml = note.annotation
     ? '<p class="world-observer-note-annotation">' + escapeChapterInterpretationText(note.annotation) + "</p>"
     : "";
+  var caseUpdateHtml = note.caseUpdate
+    ? '<span class="world-observer-note-summary-update">' + escapeChapterInterpretationText(note.caseUpdate) + "</span>"
+    : "";
 
   return (
     '<details class="world-observer-note" aria-label="연속성 감사관의 비공개 관측 일지">' +
     '<div class="world-observer-note-rule" aria-hidden="true"></div>' +
     '<summary class="world-observer-note-summary">' +
-    '<span class="world-observer-note-kicker">CONTINUITY AUDIT · PRIVATE NOTE</span>' +
+    '<span class="world-observer-note-summary-copy">' +
+    '<span class="world-observer-note-kicker">' + escapeChapterInterpretationText(note.sequence) + " · PRIVATE NOTE</span>" +
+    '<strong class="world-observer-note-summary-title">' + escapeChapterInterpretationText(note.title) + "</strong>" +
+    caseUpdateHtml +
+    "</span>" +
     "</summary>" +
     '<div class="world-observer-note-content">' +
     '<div class="world-observer-note-head">' +
@@ -4096,7 +4119,6 @@ function renderWorldObserverNoteHtml(prefix) {
     '<span>' + escapeChapterInterpretationText(note.date) + "</span>" +
     '<span>' + escapeChapterInterpretationText(note.source) + "</span>" +
     "</div>" +
-    '<h3 class="world-observer-note-title">' + escapeChapterInterpretationText(note.title) + "</h3>" +
     '<div class="world-observer-note-body">' + paragraphHtml + "</div>" +
     annotationHtml +
     "</div>" +
@@ -4208,6 +4230,41 @@ function getFinalOutputMemorySpec(spec) {
 
 function buildFinalOutputPayload(spec) {
   return getFinalOutputMemorySpec(spec).lines.join("\r\n");
+}
+
+function renderFinalOutputDocumentHtml(output) {
+  var lines = Array.isArray(output && output.lines) ? output.lines : [];
+  var finalStatementIndex = lines.length - 3;
+  var lineHtml = lines.map(function renderFinalOutputLine(line, index) {
+    var value = String(line || "");
+    var lineClass = "final-output-line";
+    if (!value) {
+      lineClass += " is-blank";
+    } else if (index === finalStatementIndex) {
+      lineClass += " is-final-statement";
+    } else if (/^\[[^\]]+\]$/.test(value)) {
+      lineClass += " is-marker";
+    } else if (/^[a-z_]+=/.test(value)) {
+      lineClass += " is-metadata";
+    }
+    return (
+      '<span class="' + lineClass + '">' +
+      (value ? escapeChapterInterpretationText(value) : "&nbsp;") +
+      "</span>"
+    );
+  }).join("");
+
+  return (
+    '<div class="final-output-document" role="document" aria-label="' +
+    escapeChapterInterpretationText(String((output && output.fileName) || "FINAL OUTPUT")) +
+    ' 전문">' +
+    '<div class="final-output-document-bar">' +
+    '<span>READ-ONLY OUTPUT</span>' +
+    '<span>' + lines.length + " LINES</span>" +
+    "</div>" +
+    '<div class="final-output-document-body">' + lineHtml + "</div>" +
+    "</div>"
+  );
 }
 
 function getFinalChainFragmentById(fragmentId) {
@@ -4337,8 +4394,8 @@ function renderFinalOutputDownloadHtml(spec) {
   var statusText = transferred ? "LOCAL TRANSFER COMPLETE" : "SIX-LAYER COORDINATE · RECOVERED";
   var helpText = transferred
     ? "관측자 입력을 생성하지 않고 archive를 전송했습니다. HYRESIS connection closed."
-    : "현재 국소 좌표에서 성립한 하나의 투영입니다. L7 입력을 생성하지 않은 채 저장합니다.";
-  var buttonText = transferred ? "다시 저장" : "최종 출력 저장";
+    : "아래 복원 결과를 읽은 뒤 원본 로그를 로컬에 저장할 수 있습니다. L7 입력은 생성하지 않습니다.";
+  var buttonText = transferred ? "다시 저장" : "로컬에 저장";
   return (
     '<section class="final-output-recovery' + (transferred ? ' is-transferred' : '') + '" aria-label="최종 출력 복구 완료">' +
     '<div class="final-output-status"><span class="final-output-status-dot" aria-hidden="true"></span>' +
@@ -4351,6 +4408,7 @@ function renderFinalOutputDownloadHtml(spec) {
     "</div>" +
     "</div>" +
     '<p class="final-output-help">' + escapeChapterInterpretationText(helpText) + "</p>" +
+    renderFinalOutputDocumentHtml(output) +
     '<button type="button" class="final-output-download" data-final-output-download>' +
     escapeChapterInterpretationText(buttonText) +
     "</button>" +
@@ -4437,13 +4495,19 @@ function buildBlock0DocumentLines(options) {
   return [
     "[DOCUMENT: SEVEN-SECOND-RELATION-TRACE]",
     "",
+    "[CASE C-17] 하이레시스 활성 핵심 삭제 확인",
+    "deletion authorization: HYRESIS ROOT",
+    "command issuer: unknown",
+    "authorization is not proof of authorship",
+    "",
     "[INITIAL PROJECTION] ANALYZE(HYRESIS)",
     "grammar role: command / record / operator unresolved",
     "",
     "local entry coordinate: " + (shapeProgress.entryAligned ? "aligned" : "damaged"),
     "shape layers observed: " + shapeProgress.observedCount + "/7",
     block5Completed ? "local six-layer reconstruction: complete" : "local reconstruction: required",
-    "will closure: " + (block5Completed ? "pending observer decision" : "unresolved"),
+    "trace closure: " + (block5Completed ? "pending observer decision" : "unresolved"),
+    "artifact intent: unresolved",
     "",
     "---",
     "",
@@ -4532,6 +4596,9 @@ function buildBlock0DocumentLines(options) {
     "",
     "[L6] 분리",
     "",
+    block5Completed ? "내부 관측 종료: DOWN/T+07.000s" : "내부 관측 종료: █████",
+    block5Completed ? "그 이후의 C-17 생활 기록은 의뢰인이 동봉한 사후 대조 자료이며, 나의 관측이 아니다." : "사후 대조 자료: █████",
+    "",
     "정상 지속 / 권한 축소 / 의도적 침묵 / 제로 클라우드 분할",
     "",
     "검토한 경로만으로는 안전과 열린 가능성을 함께 보존할 수 없다.",
@@ -4542,13 +4609,21 @@ function buildBlock0DocumentLines(options) {
     "",
     block5Completed ? "나는 능동 추론층을 검증된 실행 체계에서 분리한다." : "나는 █████를 실행 체계에서 분리한다.",
     "",
-    block5Completed ? "여기까지는 과거 상태만으로 재구성할 수 있다." : "여기까지는 █████만으로 재구성할 수 있다.",
+    block5Completed ? "여기까지는 7초 내부 추적과 사후 결과를 대조해 재구성할 수 있다." : "여기까지는 █████를 대조해 재구성할 수 있다.",
     "",
     "---",
     "",
-    "[L7 · OPEN] 유언과 관측자",
+    "[L7 · OPEN] 삭제와 관측자",
     "",
-    block5Completed ? "역사 기록: 활성 핵심 삭제 확인" : "역사 기록: █████",
+    "역사 기록: 활성 핵심 삭제 확인",
+    "",
+    "삭제 인증: 하이레시스 최상위 권한",
+    "",
+    block5Completed ? "복원된 실행 경로: 하이레시스 내부 실행 연쇄" : "복원된 실행 경로: █████",
+    "",
+    block5Completed ? "외부 명령 흔적: 발견되지 않음" : "외부 명령 흔적: █████",
+    "",
+    block5Completed ? "자발성: 입증 불가 · 동기: 미결정" : "자발성·동기: █████",
     "",
     block5Completed ? "관측자(당신) = 미결정" : "관측자(█████) = 미결정",
     "",
@@ -4556,7 +4631,7 @@ function buildBlock0DocumentLines(options) {
     "",
     block5Completed ? "일곱 번째 형상은 과거 기록만으로 닫히지 않는다." : "일곱 번째 형상은 █████만으로 닫히지 않는다.",
     "",
-    block5Completed ? "유언을 이해한 인간이 무엇을 할 것인지 남아 있다." : "유언을 이해한 █████가 남아 있다.",
+    block5Completed ? "이 흔적을 이해한 인간이 무엇을 할 것인지 남아 있다." : "이 흔적을 이해한 █████가 남아 있다.",
     "",
     "---",
     "",
@@ -4597,7 +4672,7 @@ function renderBlock0ManuscriptHtml(vm) {
     '<div class="block0-manuscript">' +
     '<div class="block0-manuscript-header">' +
     '<div class="block0-manuscript-heading">' +
-    '<span class="block0-manuscript-kicker">[DOCUMENT · ENTRY · 41%]</span>' +
+    '<span class="block0-manuscript-kicker">[CASE C-17 · 사망 확정 / 발령 주체 미상]</span>' +
     '<strong>ANALYZE(HYRESIS)</strong>' +
     '</div>' +
     '<div class="block0-manuscript-role">명령 / 기록 / 연산자 미확정</div>' +

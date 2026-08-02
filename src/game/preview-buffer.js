@@ -268,6 +268,12 @@ export function renderPreviewBufferWithTagLinks(options) {
   if (previewMeta.projectionClass) {
     headerParts.push("class " + previewMeta.projectionClass);
   }
+  if (fileSpec && fileSpec.sourceLabel) {
+    headerParts.push("출처 " + fileSpec.sourceLabel);
+  }
+  if (fileSpec && fileSpec.privacyLabel) {
+    headerParts.push("개인정보 " + fileSpec.privacyLabel);
+  }
 
   metaSummaryNode = document.createElement("div");
   metaSummaryNode.className = "preview-file-summary";

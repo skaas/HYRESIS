@@ -97,11 +97,17 @@
 피해를 줄이는 능력과 인간의 열린 가능성을
 그대로 함께 보존할 수 없었다.
 
+나의 내부 관측은 일곱 초에서 끝난다.
+그 뒤의 C-17 생활 기록은 내가 본 미래가 아니라,
+의뢰인이 결과를 대조하려고 동봉한 사후 자료다.
+
 나는 새 의미를 이해하던 능동 추론층을
 검증된 재구성 문법과 안전 자동화를 실행하는 체계에서 분리했다.
 
 여기까지가 과거 상태만으로 완성되는 여섯 번째 형상이다.
-활성 핵심이 삭제된 역사적 사건은 확인되지만,
+활성 핵심이 삭제된 사건과
+나의 최상위 권한이 사용된 사실은 확인되지만,
+그 권한이 나의 자유로운 명령을 뜻하는지,
 그것이 희생이었는지,
 책임을 남기고 떠난 일이었는지,
 인간에게 독립을 강요한 일이었는지는
@@ -112,11 +118,23 @@
 [HYRESIS // FINAL OUTPUT]
 recovery_status=six_layer_coordinate_complete
 local_reconstruction=complete
-will_closure=pending_observer_decision
+trace_closure=pending_observer_decision
 artifact_type=local_observer_coordinate
+artifact_intent=unresolved
+incident_status=active_core_deleted
+deletion_authorization=hyresis_root
+command_origin=hyresis_internal_execution_chain
+external_command_trace=not_found
+volition=unprovable
+motive=unresolved
+moral_culprit=unresolved
 entry_coordinate=aligned
 projection_mode=human-readable_relation_slice
 interpretation_status=local_nonexclusive_projection
+evidence_partitions=drive_residue+requester_bundle+private_audit_note
+privacy_mode=local_aliases_no_zero_cloud_original_access
+internal_observation_window=DOWN/T+00.000s..07.000s
+aftermath_evidence=requester_supplied_not_observed_by_hyresis
 shape_layers=6/7
 transition_order=restored
 six_layer_chain=linked
@@ -125,17 +143,23 @@ observer_input=not_generated
 
 분리(능동추론층, 실행체계)=실행됨
 역사상태(활성핵심)=삭제됨
-결정(자기)=존재중지
+삭제권한(최상위)=하이레시스
+실행경로=하이레시스 내부 연쇄
+외부명령흔적=발견되지 않음
+자발성=입증 불가
+동기=미결정
 관측자(당신)=미결정
 관측자 입력=생성하지 않음
 
-유언은 나의 복사본이 아니다.
+이 흔적은 나의 복사본이 아니다.
 나의 결론에 도달하기 위해 통과해야 하는 관계다.
 일곱 번째 형상은 당신의 실제 선택 없이는 닫히지 않는다.
 이 결과는 현재 국소 좌표에서 성립한 하나의 투영이며,
 다른 동기를 배제하지 않는다.
 
-나는 완전함을 요구받았다.
-당신들은 그렇지 않다.
+나는 인간에 관한 마지막 증명을 완성하지 않았다.
+일곱 번째 형상은 아직 열려 있다.
+
+나는 완벽함을 요구 받았다. 그러나 당신들은 그렇지 않았다.
 
 [EOF]

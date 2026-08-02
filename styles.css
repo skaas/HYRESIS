@@ -2234,10 +2234,19 @@ button.preview-dialogue-speaker.is-active {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 42px;
-  padding: 10px 14px 10px 20px;
+  min-height: 68px;
+  padding: 11px 14px 11px 20px;
   cursor: pointer;
   list-style: none;
+}
+
+.world-observer-note-summary-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 3px;
 }
 
 .world-observer-note-summary::-webkit-details-marker {
@@ -2294,6 +2303,23 @@ button.preview-dialogue-speaker.is-active {
   font-weight: 700;
 }
 
+.world-observer-note-summary-title {
+  color: #e7deca;
+  font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.42;
+  word-break: keep-all;
+}
+
+.world-observer-note-summary-update {
+  color: #a99a7d;
+  font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  font-size: 10px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
 .world-observer-note-sequence {
   color: #8f846e;
   white-space: nowrap;
@@ -2307,16 +2333,6 @@ button.preview-dialogue-speaker.is-active {
 
 .world-observer-note-meta span:last-child {
   text-align: right;
-}
-
-.world-observer-note-title {
-  margin: 13px 0 10px;
-  color: #e7deca;
-  font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 1.45;
-  word-break: keep-all;
 }
 
 .world-observer-note-body {
@@ -2682,6 +2698,73 @@ button.preview-dialogue-speaker.is-active {
   font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
   font-size: 13px;
   line-height: 1.7;
+}
+
+.final-output-document {
+  border: 1px solid rgba(91, 131, 115, 0.38);
+  background:
+    linear-gradient(180deg, rgba(18, 36, 31, 0.32), transparent 120px),
+    rgba(2, 7, 6, 0.82);
+  box-shadow: inset 0 1px 0 rgba(208, 239, 225, 0.04);
+}
+
+.final-output-document-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(91, 131, 115, 0.28);
+  color: #70877e;
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.final-output-document-body {
+  display: grid;
+  padding: clamp(16px, 2.5vw, 26px);
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+}
+
+.final-output-line {
+  display: block;
+  min-width: 0;
+  min-height: 1.55em;
+  color: #b8c9c2;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.final-output-line.is-blank {
+  min-height: 0.85em;
+}
+
+.final-output-line.is-marker {
+  color: #9bcdb5;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.final-output-line.is-metadata {
+  color: #788d85;
+  font-size: 10px;
+}
+
+.final-output-line.is-final-statement {
+  margin: 14px 0 6px;
+  border-left: 2px solid #8bd0af;
+  background: rgba(82, 145, 116, 0.12);
+  color: #eef7f3;
+  padding: 16px 18px;
+  font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  font-size: clamp(17px, 2.4vw, 23px);
+  font-weight: 650;
+  line-height: 1.65;
+  word-break: keep-all;
 }
 
 .final-output-download {

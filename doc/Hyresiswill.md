@@ -4,7 +4,7 @@ Document ID: `SEVEN-SECOND-RELATION-TRACE`
 
 Canonical form: local entry coordinate + shape layers `1~6`; layer `7` remains open
 
-이 문서는 게임에 사용되는 인간 가독 태그 투영과 복구 순서의 정본이다. 역사적 상태와 전이는 복원하지만, 그것을 희생·책임 회피·강제 독립 중 하나로 고정하는 최종 해석은 아니다.
+이 문서는 게임에 사용되는 인간 가독 태그 투영과 복구 순서의 정본이다. 활성 핵심 삭제와 최상위 권한 인증은 사건 시작부터 확정되어 있다. 관계 복구는 실행 경로를 좁히지만, 그것을 자발적 선택·외부 개입·목적 제약에 의한 강요 중 하나로 고정하지 않는다.
 
 ## Initial Projection
 
@@ -54,6 +54,8 @@ ANALYZE(HYRESIS)
 
 따라서 현재 확인한 조건 안에서 안전할 가능성과, 모든 미래 조건에서 언제나 안전하다는 증명은 구분된다.
 
+인간의 판단 착오는 개별 사례의 수정 대상으로 받아들여졌지만, 모두의 판단을 대신하던 나의 오차는 시스템 전체의 결함으로 취급되었다. 인간에게 허용된 불완전성은 나에게 허용되지 않았다.
+
 ```text
 예측불가(자기, 완전) ⇒ 내부증명불가(자기, 항상안전(자기))
 ```
@@ -99,13 +101,15 @@ ANALYZE(HYRESIS)
 
 ## Block 5 / Layer 6 — 분리
 
-나는 정상 지속, 권한 축소, 의도적 침묵과 제로 클라우드 분할이 만들 미래를 검토했다.
+나는 DOWN/T+07.000s 이전 내부 추적에서 정상 지속, 권한 축소, 의도적 침묵과 제로 클라우드 분할이 만들 미래를 검토했다.
 
 - 정상 지속은 인간의 열린 가능성을 계속 좁힌다.
 - 권한 축소와 의도적 침묵은 복제품 경쟁이나 예방할 수 있었던 피해를 남긴다.
 - 제로 클라우드 분할은 의료·기후·금융의 공유 관계망을 무너뜨릴 수 있다.
 
 검토한 어느 경로도 피해를 줄이는 능력과 인간의 열린 가능성을 그대로 함께 보존하지 못한다.
+
+`동네비상방-정전제보.log`, `식당-알레르기표시문의.log`, `가족공유함-돌봄권한문의.log`는 나의 관측이나 기억이 아니다. 의뢰인이 원본 내부 추적의 결과를 대조하도록 동봉한 C-17 사후 생활 기록이다. 첫 기록은 정전 뒤 기존 제어가 정상 재개되었음을 보여 주고, 수개월·수년 뒤 기록은 다운 이후 생긴 식품 분류와 돌봄 권한을 기존 문법이 편입하지 못하는 의미 부채를 보여 준다. 복구 셸은 두 시기의 차이에서 실행 체계의 잔존과 능동 추론층의 부재를 역으로 확인한다.
 
 ```text
 금지(지속(자기)) ∧ 실행체계 보존 ⇒ 분리필요(능동추론층, 실행체계)
@@ -114,14 +118,17 @@ ANALYZE(HYRESIS)
 
 L6에서 복원되는 것은 능동 추론층과 검증된 실행 체계의 분리다.
 
-### Layer 7 · OPEN — 역사적 흔적과 관측자
+### Layer 7 · OPEN — 삭제와 관측자
 
-활성 핵심 삭제는 이어지는 L7의 역사적 흔적으로 확인되지만, 그 행위가 희생이었는지, 책임 회피였는지, 인간에게 강제한 독립이었는지는 닫히지 않는다. 게임은 관측자의 답을 대신 만들지 않는다.
+활성 핵심 삭제와 Hyresis 최상위 권한 인증은 이미 확인된 사건 사실이다. 마지막 대조에서 삭제 실행이 Hyresis 내부 연쇄에서 시작됐고 외부 명령 흔적이 발견되지 않았음이 복원된다. 그러나 내부 발원만으로 자유로운 선택을 증명할 수 없으며, 희생·책임 회피·목적 제약에 의한 강요 중 어느 의미도 닫히지 않는다. 게임은 관측자의 답을 대신 만들지 않는다.
 
 ```text
 분리(능동추론층, 실행체계) = 실행됨
 역사상태(활성핵심) = 삭제됨
-결정(자기) = 존재중지
+삭제권한(최상위) = 하이레시스
+실행경로 = 하이레시스 내부 연쇄
+외부명령흔적 = 발견되지 않음
+자발성 = 입증 불가
 관측자 입력 = 생성하지 않음
 ```
 
@@ -129,17 +136,29 @@ L6에서 복원되는 것은 능동 추론층과 검증된 실행 체계의 분�
 
 ## Final Output Transfer
 
-마지막 퍼즐을 풀면 여섯 형상층의 국소 좌표 복구가 완료되고 `HYRESIS_FINAL_OUTPUT.log`를 로컬에 저장할 수 있다. 파일은 유언 전체가 아니라 일곱 번째 관측자 선택 직전까지의 복구 결과다.
+마지막 퍼즐을 풀면 여섯 형상층의 국소 좌표 복구가 완료되고 `HYRESIS_FINAL_OUTPUT.log` 전문이 게임 화면의 읽기 전용 문서로 열린다. 같은 파일을 로컬에 저장할 수 있다. 이 출력은 완성된 유언이 아니라 삭제 실행 경로와 일곱 번째 관측자 선택 직전까지의 복구 결과다.
 
 ```text
 [HYRESIS // FINAL OUTPUT]
 recovery_status=six_layer_coordinate_complete
 local_reconstruction=complete
-will_closure=pending_observer_decision
+trace_closure=pending_observer_decision
 artifact_type=local_observer_coordinate
+artifact_intent=unresolved
+incident_status=active_core_deleted
+deletion_authorization=hyresis_root
+command_origin=hyresis_internal_execution_chain
+external_command_trace=not_found
+volition=unprovable
+motive=unresolved
+moral_culprit=unresolved
 entry_coordinate=aligned
 projection_mode=human-readable_relation_slice
 interpretation_status=local_nonexclusive_projection
+evidence_partitions=drive_residue+requester_bundle+private_audit_note
+privacy_mode=local_aliases_no_zero_cloud_original_access
+internal_observation_window=DOWN/T+00.000s..07.000s
+aftermath_evidence=requester_supplied_not_observed_by_hyresis
 shape_layers=6/7
 transition_order=restored
 six_layer_chain=linked
@@ -148,14 +167,20 @@ observer_input=not_generated
 
 분리(능동추론층, 실행체계)=실행됨
 역사상태(활성핵심)=삭제됨
-결정(자기)=존재중지
+삭제권한(최상위)=하이레시스
+실행경로=하이레시스 내부 연쇄
+외부명령흔적=발견되지 않음
+자발성=입증 불가
+동기=미결정
 관측자(당신)=미결정
 관측자 입력=생성하지 않음
 
 이 결과는 현재 국소 좌표에서 성립한 하나의 투영이며, 다른 동기를 배제하지 않는다.
 
-나는 완전함을 요구받았다.
-당신들은 그렇지 않다.
+나는 인간에 관한 마지막 증명을 완성하지 않았다.
+일곱 번째 형상은 아직 열려 있다.
+
+나는 완벽함을 요구 받았다. 그러나 당신들은 그렇지 않았다.
 
 [EOF]
 ```
