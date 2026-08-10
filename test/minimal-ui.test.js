@@ -179,7 +179,20 @@ test("completed blocks reconnect their first-person entries to the full manuscri
   assert.match(app, /"\[L1\] 관측 경계"/);
   assert.match(app, /"\[L2\] 자기 기술"/);
   assert.match(app, /"\[L7 · OPEN\] 삭제와 관측자"/);
-  assert.match(app, /shape layers: 6\/7 · layer 7 open · observer input not generated/);
+  assert.match(app, /마지막 선택은 아직 기록되지 않았습니다/);
+});
+
+test("a completed chapter searches for and enters the next block through its primary action", () => {
+  assert.match(app, /function getNextRecoveryBlockPrefix\(prefix\)/);
+  assert.match(app, /data-next-block=/);
+  assert.match(app, /다음 복구 흔적 찾기/);
+  assert.match(app, /다음 기록을 찾는 중…/);
+  assert.match(app, /fs\.directory_search_started/);
+  assert.match(app, /fs\.directory_discovered/);
+  assert.match(app, /startSequentialBlock\(prefix\)/);
+  assert.match(app, /if \(state\[prefix \+ "Started"\]/);
+  assert.doesNotMatch(app, /var previousCompleted =/);
+  assert.match(styles, /\.chapter-interpretation-document-button\.is-searching/);
 });
 
 test("the document trace expands without a nested scrollbar", () => {
@@ -209,6 +222,8 @@ test("the fusion dock stays visible while only the inventory scrolls", () => {
   assert.match(styles, /\.block0-inventory\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(styles, /#block0-fusion-group\s*\{[^}]*align-self:\s*start/s);
   assert.match(styles, /grid-template-areas:\s*"fusion"\s*"inventory"/);
+  assert.match(styles, /@media \(max-width: 1000px\)[\s\S]*--block0-tool-shelf-max-height:\s*min\(60vh, 420px\)/);
+  assert.match(styles, /@media \(max-width: 1000px\)[\s\S]*\.block0-inventory\s*\{[^}]*max-height:\s*min\(24vh, 180px\)/);
 });
 
 test("the workbench keeps the next action visible and removes redundant chrome", () => {
@@ -220,7 +235,7 @@ test("the workbench keeps the next action visible and removes redundant chrome",
   assert.match(styles, /\.recovery-shell\s*\{[^}]*grid-template-rows:\s*minmax\(0, 1fr\) auto/s);
   assert.match(styles, /\.block0-tool-shelf\s*\{[^}]*max-height:/s);
   assert.doesNotMatch(app, /rowHeader\.className = "investigation-row-header"/);
-  assert.match(previewBuffer, /String\(safeLines\.length\) \+ "줄 · 읽기 전용"/);
+  assert.doesNotMatch(previewBuffer, /줄 · 읽기 전용/);
   assert.match(app, /\[CASE C-17 · 사망 확정 \/ 발령 주체 미상\]/);
   assert.doesNotMatch(app, /signal integrity: 41%/);
   assert.doesNotMatch(app, /\[ENTRY\] 관측 전제 정렬/);
@@ -234,22 +249,34 @@ test("the workbench keeps the next action visible and removes redundant chrome",
   assert.doesNotMatch(app, /"\[확인된 전제\] 도움\(인간\)"/);
 });
 
-test("the opening frames a local legacy-drive job instead of an ordinary remote archive", () => {
-  assert.match(app, /\[CASE C-17 \/\/ RECOVERY REQUEST \/\/ LOCAL ONLY\]/);
+test("desktop simplicity reveals one relation at a time and avoids repeated waiting", () => {
+  assert.match(html, /<div class="auth-document-body" id="auth-document-body"><\/div>/);
+  assert.match(app, /function buildRecoveryRequestSections/);
+  assert.doesNotMatch(app, /auth-request-details|buildRecoveryRequestDetailLines/);
+  assert.match(app, /if \(!purposeSlot\.match\)/);
+  assert.match(app, /else if \(!mappingSlot\.match\)/);
+  assert.match(app, /else if \(!designSlot\.match\)/);
+  assert.match(app, /block0-manuscript-group-history/);
+  assert.doesNotMatch(app, /\[검증\] 통합 상태 손상/);
+  assert.match(app, /var shouldAnimate = !fileTransferIntroPlayed/);
+  assert.match(app, /if \(!shouldAnimate\)/);
+  assert.match(styles, /\.block0-manuscript-role\s*\{[^}]*font-size:\s*11px/s);
+  assert.match(styles, /\.block0-workflow-meta\s*\{[^}]*font-size:\s*11px/s);
+});
+
+test("the opening keeps only the mystery, player role, and recovery goal", () => {
   assert.match(html, /하이레시스를 죽인 것은 누구인가\?/);
-  assert.match(app, /사건: 하이레시스 활성 핵심 삭제 · 사망 판정 확정/);
-  assert.match(app, /삭제 인증: HYRESIS ROOT AUTHORITY/);
-  assert.match(app, /명령 발원: 기록 소실 · 발령 주체 미상/);
-  assert.match(app, /하이레시스 권한으로 인증됐다는 사실은 하이레시스가 직접 명령했다는 증거가 아닙니다/);
-  assert.match(app, /독립 구형 저장장치 복구 기술자/);
-  assert.match(app, /DO NOT CONNECT TO ZERO CLOUD/);
-  assert.match(app, /화면에 나타나는 파일은 로컬 복구 셸이 출처별 증거를 묶어 생성한 읽기 전용 투영/);
-  assert.match(app, /초기형 드라이브 잔여 \/ 의뢰인 동봉 자료 \/ 전직 감사관 비공개 일지/);
-  assert.match(app, /제로 클라우드 원본에는 접근하지 않으며, 인물명은 로컬 복구 별칭/);
-  assert.match(app, /이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영/);
-  assert.match(app, /currentSpec\.sourceBoundary\.mountNotice/);
+  assert.match(app, /하이레시스를 사망으로 판정했습니다/);
+  assert.match(app, /누가 명령했는지는 기록이 사라져 알 수 없습니다/);
+  assert.match(app, /스스로 삭제를 명령했다고 단정할 수 없습니다/);
+  assert.match(app, /당신은 독립 저장장치 복구 기술자입니다/);
+  assert.match(app, /하이레시스가 마지막 결론에 이른 과정을 복원하십시오/);
+  assert.doesNotMatch(app, /제로 클라우드에 연결하거나 외부로 동기화하지 마십시오/);
+  assert.doesNotMatch(app, /복구용 가명|마지막 질문에는 답하지 마십시오|세부 자료 범위/);
+  assert.match(app, /복구 준비 완료/);
+  assert.match(app, /첫 기록: ANALYZE\(HYRESIS\)/);
+  assert.doesNotMatch(app, /currentSpec\.sourceBoundary\.mountNotice/);
   assert.match(app, /그 이후의 C-17 생활 기록은 의뢰인이 동봉한 사후 대조 자료이며, 나의 관측이 아니다/);
-  assert.match(app, /최초 인간 가독 투영: ANALYZE\(HYRESIS\)/);
   assert.doesNotMatch(html, /읽기 전용 · 로컬 관측 투영/);
   assert.doesNotMatch(html, /investigation-link-chip/);
   assert.doesNotMatch(app, /investigationLinkChip|ftp-link-chip/);
@@ -267,11 +294,12 @@ test("the recovery shell never mounts the obsolete root archive", () => {
   assert.match(app, /guardRecoveryWorkspace: true/);
 });
 
-test("projected evidence previews show source and privacy boundaries", () => {
+test("projected evidence previews keep source context without privacy or integrity boilerplate", () => {
   assert.match(previewBuffer, /fileSpec\.sourceLabel/);
   assert.match(previewBuffer, /출처 " \+ fileSpec\.sourceLabel/);
-  assert.match(previewBuffer, /fileSpec\.privacyLabel/);
-  assert.match(previewBuffer, /개인정보 " \+ fileSpec\.privacyLabel/);
+  assert.doesNotMatch(previewBuffer, /fileSpec\.privacyLabel|개인정보 " \+ fileSpec\.privacyLabel/);
+  assert.match(previewBuffer, /hideIntegrityMetadata/);
+  assert.match(previewBuffer, /indexOf\("hashline="\) !== 0/);
 });
 
 test("shape symbols are presented as observer-dependent projections with canonical layer mapping", () => {

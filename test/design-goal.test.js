@@ -96,7 +96,7 @@ test("the six-layer finale carries recovered thoughts forward before unlocking o
     "carry_forward",
   ]);
   assert.match(app, /if \(number === SEQUENTIAL_BLOCK_SPECS\.length\) \{\s*beginFinalChainSequence\(\)/);
-  assert.match(app, /!state\.finalChainCompleted \|\|[\s\S]*final output transfer unavailable/);
+  assert.match(app, /!state\.finalChainCompleted \|\|[\s\S]*여섯 형상층을 먼저 연결하십시오/);
   assert.match(app, /state\.finalChainCompleted[\s\S]*renderChapterInterpretationHtml[\s\S]*renderFinalOutputDownloadHtml/);
   assert.match(app, /startSequentialBlockProgress\([\s\S]*seedSequentialCarryInPremises\(prefix, currentSpec\)/);
 });

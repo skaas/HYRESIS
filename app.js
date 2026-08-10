@@ -1,6 +1,6 @@
 import { GAME_CONFIG, OPENING_SEQUENCE } from "./src/config/config.js";
-import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js?v=20260722-semantic-evidence";
-import { BLOCK1_SPEC } from "./src/config/block1.js?v=20260722-semantic-evidence";
+import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js?v=20260811-copy-trim";
+import { BLOCK1_SPEC } from "./src/config/block1.js?v=20260811-copy-trim";
 import { BLOCK_SPECS } from "./src/config/blocks.js?v=20260729-reasoning-first";
 import { getTagPlayerGloss } from "./src/config/tag-glossary.js?v=20260722-semantic-bridge";
 import { WORLD_OBSERVER_NOTES } from "./src/config/world-notes.js?v=20260722-setting-review";
@@ -56,7 +56,7 @@ import {
   resolveExplicitSynthesis,
   runTypeDrivenSynthesis,
 } from "./src/game/synthesis-engine.js?v=20260719-explicit-guard";
-import { renderPreviewBufferWithTagLinks as renderPreviewBuffer } from "./src/game/preview-buffer.js?v=20260729-reasoning-first";
+import { renderPreviewBufferWithTagLinks as renderPreviewBuffer } from "./src/game/preview-buffer.js?v=20260811-copy-trim";
 import {
   clearFinalChainSlot,
   createEmptyFinalChainOrder,
@@ -82,6 +82,8 @@ import { createSeededRng, createSimulationEngine } from "./src/sim/engine.js?v=2
  * - STREAMING: 로컬 재구성 셸 사용 가능 상태
  */
 var fileTransferJob = 0;
+var fileTransferIntroPlayed = false;
+var nextBlockSearchActive = false;
 var previewFilePath = "";
 var previewFileLines = [];
 var block0FileByPath = {};
@@ -615,6 +617,12 @@ function getSequentialBlockPrefix(index) {
 
 function getSequentialBlockNumber(prefix) {
   return Number(String(prefix || "").replace("block", "")) || 0;
+}
+
+function getNextRecoveryBlockPrefix(prefix) {
+  var currentNumber = prefix === "block0" ? 0 : getSequentialBlockNumber(prefix);
+  var nextNumber = currentNumber + 1;
+  return nextNumber <= SEQUENTIAL_BLOCK_SPECS.length ? "block" + nextNumber : "";
 }
 
 function isSequentialBlockDirectoryActive(prefix) {
@@ -2070,6 +2078,8 @@ function setupBlockLifecycles() {
       state.selectedProfileId = "";
       state.block0DragHintShown = false;
       state.block0DiscoveredRecipes = [];
+      fileTransferIntroPlayed = false;
+      nextBlockSearchActive = false;
       block0RecoveryMetaByFile = {};
       block0RecoveryRootMeta = null;
       initialFiles.forEach(function stampVisibleFile(fileName) {
@@ -2125,12 +2135,9 @@ function setupBlockLifecycles() {
       renderBlock0Panel();
       emitStateEvent(RUNTIME_TRANSITION_EVENT.BLOCK1_STARTED);
 
-      logRestored(buildRestoredStampLine());
       (lifecycle.startLogs || []).forEach(function writeStartLog(entry) {
         appendLogLine(String(entry.text || ""), entry.tone || "log-muted");
       });
-
-      logRecoveryEvent("복구 증거 세트 노출: " + fileNames.length + " files", "log-muted");
     },
     onFileOpened: function onBlock1FileOpenedLifecycle(spec, path) {
       var lifecycle = spec.lifecycle || {};
@@ -2197,18 +2204,11 @@ function createSequentialBlockLifecycle(prefix, spec) {
       syncBlock0Fs();
       setInvestigationCwdState(state, currentSpec.rootPath);
       setTerminalPathbar(state.investigationCwd);
-      renderInvestigationPanel("archive mount: " + prefix.replace("block", "block-"));
+      renderInvestigationPanel("파일을 열어 증거를 확인하세요.");
       clearInvestigationRowStates();
       resetBlock0FusionDraft();
       renderBlock0Panel();
       emitStateEvent(prefix + ".started");
-      logRestored(buildRestoredStampLine());
-      logSuccess("archive mount: " + prefix.replace("block", "block-"));
-      logSystem("memory segment replay active");
-      if (currentSpec.sourceBoundary && currentSpec.sourceBoundary.mountNotice) {
-        logSystem(currentSpec.sourceBoundary.mountNotice);
-      }
-      logRecoveryEvent("복구 증거 세트 노출: " + fileNames.length + " files", "log-muted");
     },
     onFileOpened: function openSequentialFile(currentSpec, path) {
       var fileNames = Object.keys(currentSpec.files || {});
@@ -2222,9 +2222,9 @@ function createSequentialBlockLifecycle(prefix, spec) {
       stampSequentialBlockRecoveredFile(prefix, nextName);
       prependRecoveredFile(state[prefix + "VisibleFiles"], nextName);
       syncSequentialBlockFs(prefix);
-      renderInvestigationPanel("관계 단면 해제: " + nextName);
+      renderInvestigationPanel("새 기록 발견: " + nextName);
       renderBlock0Panel();
-      logRecoveryEvent("관계 단면 해제: " + nextName, "log-muted");
+      logRecoveryEvent("새 기록 발견: " + nextName, "log-muted");
       setRuntimeFsUnlockedEvent(prefix, nextName, "on-open");
     },
   });
@@ -2259,9 +2259,8 @@ function syncBlock0Fs() {
 
   SEQUENTIAL_BLOCK_SPECS.forEach(function mountAvailableBlock(spec, index) {
     var prefix = getSequentialBlockPrefix(index);
-    var previousCompleted = index === 0 ? state.block0MemoryUnlocked : state["block" + index + "Completed"];
     var dirName = "block-" + (index + 1);
-    if ((state[prefix + "Started"] || previousCompleted) && visible.indexOf(dirName) === -1) {
+    if (state[prefix + "Started"] && visible.indexOf(dirName) === -1) {
       visible.push(dirName);
     }
   });
@@ -2561,13 +2560,12 @@ function startOpeningSequence() {
   setTerminalConnected(false);
   setInvestigationPanelVisible(true);
   setTerminalPathbar(state.investigationCwd);
-  renderInvestigationPanel("채널 분리됨. 의뢰 수락 후 초기형 드라이브의 로컬 관측 좌표를 열 수 있습니다.");
+  renderInvestigationPanel("의뢰를 수락하면 복구를 시작할 수 있습니다.");
   setSystemOverlayVisible(true);
   setSystemStatus("INITIALIZING");
   setInputEnabled(false);
   clearLog();
   setBootLogText("");
-  logSystem("[SYSTEM] terminal detached. waiting gateway boot.");
   scheduleNextOpeningLine();
 }
 
@@ -2622,30 +2620,40 @@ function renderAuthDocumentSnapshot() {
   if (!elements.authDocumentBody) {
     return;
   }
-  elements.authDocumentBody.textContent = buildRecoveryRequestLines().join("\n");
+  var sectionHtml = buildRecoveryRequestSections().map(function renderRequestSection(section) {
+    var linesHtml = section.lines.map(function renderRequestLine(line) {
+      return "<p>" + escapeChapterInterpretationText(line) + "</p>";
+    }).join("");
+    return (
+      '<section class="auth-request-section">' +
+      '<h2 class="auth-request-label">' + escapeChapterInterpretationText(section.label) + "</h2>" +
+      '<div class="auth-request-copy">' + linesHtml + "</div>" +
+      "</section>"
+    );
+  }).join("");
+  elements.authDocumentBody.innerHTML = (
+    '<div class="auth-request-summary">' + sectionHtml + "</div>"
+  );
 }
 
-function buildRecoveryRequestLines() {
+function buildRecoveryRequestSections() {
   return [
-    "[CASE C-17 // RECOVERY REQUEST // LOCAL ONLY]",
-    "",
-    "사건: 하이레시스 활성 핵심 삭제 · 사망 판정 확정",
-    "삭제 인증: HYRESIS ROOT AUTHORITY",
-    "명령 발원: 기록 소실 · 발령 주체 미상",
-    "사건 질문: 하이레시스를 죽인 것은 누구인가?",
-    "주의: 하이레시스 권한으로 인증됐다는 사실은 하이레시스가 직접 명령했다는 증거가 아닙니다.",
-    "",
-    "대상: 전원 계통이 손상된 초기형 제로 드라이브 1기 · 의뢰인 동봉 대조 자료",
-    "작업자: 독립 구형 저장장치 복구 기술자",
-    "작업: 관측 조건 복원 · 일반 저장 형식 변환",
-    "화면에 나타나는 파일은 로컬 복구 셸이 출처별 증거를 묶어 생성한 읽기 전용 투영입니다.",
-    "자료 구분: 초기형 드라이브 잔여 / 의뢰인 동봉 자료 / 전직 감사관 비공개 일지",
-    "이 관측 좌표는 C-17 생활권에서 같은 관계 형상을 가진 생활 기록을 묶어 투영합니다.",
-    "개인정보: 제로 클라우드 원본에는 접근하지 않으며, 인물명은 로컬 복구 별칭으로 표시합니다.",
-    "동봉 자료 범위: 소유자 공유본과 감사용 대조본의 필요한 관계 단면만 사용합니다.",
-    "접속: LOCAL ONLY · DO NOT CONNECT TO ZERO CLOUD · EXTERNAL SYNC DISABLED",
-    "",
-    "동봉 메모: 마지막 질문이 나타나면 답하지 마십시오.",
+    {
+      label: "사건",
+      lines: [
+        "하이레시스의 사고와 기억을 담당하던 핵심이 삭제됐고, 시스템은 하이레시스를 사망으로 판정했습니다.",
+        "삭제에는 하이레시스의 최고 권한이 사용됐지만 누가 명령했는지는 기록이 사라져 알 수 없습니다.",
+        "따라서 하이레시스가 스스로 삭제를 명령했다고 단정할 수 없습니다.",
+      ],
+    },
+    {
+      label: "복구",
+      lines: [
+        "당신은 독립 저장장치 복구 기술자입니다.",
+        "하이레시스의 기록이 남은 고장 난 구형 저장장치 ‘제로 드라이브’와 의뢰인이 보낸 비교 기록을 받았습니다.",
+        "남은 기록을 연결해 하이레시스가 마지막 결론에 이른 과정을 복원하십시오.",
+      ],
+    },
   ];
 }
 
@@ -2665,7 +2673,7 @@ function handleAuthConsentButtonClick() {
 
   if (accepted) {
     setAuthCardMode("");
-    setAuthStatus("의뢰 수락 확인됨");
+    setAuthStatus("복구를 시작할 수 있습니다.");
   } else {
     setAuthStatus("의뢰 대기");
   }
@@ -2703,7 +2711,7 @@ function handleAuthFormSubmit(submitEvent) {
   }
 
   setAuthCardMode("is-connecting");
-  setAuthStatus("의뢰 수락 확인 중");
+  setAuthStatus("복구를 시작하는 중…");
   setAuthFormEnabled(false);
   emitStateEvent(RUNTIME_TRANSITION_EVENT.AUTH_CONNECTING);
 
@@ -2712,12 +2720,10 @@ function handleAuthFormSubmit(submitEvent) {
     emitStateEvent(RUNTIME_TRANSITION_EVENT.FLOW_ATTACHING);
     emitStateEvent(RUNTIME_TRANSITION_EVENT.AUTH_SUCCESS);
     setAuthCardMode("is-success");
-    setAuthStatus("복구 세션 연결됨");
-    logSuccess("의뢰 수락 확인");
+    setAuthStatus("복구를 시작하는 중…");
 
     scheduleRuntimeTimeout(function attachStage() {
-      setAuthStatus("터미널 연결 중");
-      logSystem("복구 세션 연결 중...");
+      setAuthStatus("복구를 시작하는 중…");
     }, 180, "auth-attach-stage");
 
     scheduleRuntimeTimeout(function enterFtpSession() {
@@ -2793,13 +2799,9 @@ function renderAuthConsentState() {
 /** 의뢰 수락 이후 로컬 관측 세션 도입 로그를 순차 출력하고 입력을 연다. */
 function startInvestigationMode() {
   var introLines = [
-    { text: buildRestoredStampLine(), tone: "log-restored" },
-    { text: "로컬 좌표 연결: hyresis.local (읽기 전용)", tone: "log-success" },
-    { text: "세션 연결: observer", tone: "log-muted" },
-    { text: "외부 동기화: 차단됨", tone: "log-warn" },
-    { text: "최초 인간 가독 투영: ANALYZE(HYRESIS)", tone: "log-emphasis" },
-    { text: "문법 역할: 명령 / 기록 / 연산자 미확정", tone: "log-warn" },
-    { text: "재구성 인덱스 준비 완료", tone: "log-muted" },
+    { text: "복구 준비 완료", tone: "log-success" },
+    { text: "첫 기록: ANALYZE(HYRESIS)", tone: "log-emphasis" },
+    { text: "형식 미확정: 명령 / 기록 / 연산자", tone: "log-warn" },
   ];
   var index = 0;
 
@@ -2894,9 +2896,6 @@ function buildTerminalSummaryCandidate(text, tone) {
     return null;
   }
 
-  if (safeText.indexOf("세션 연결: observer") === 0 || safeText.indexOf("링크 연결: hyresis.local") === 0) {
-    return { text: "세션 연결 완료", key: "session-ready" };
-  }
   if (safeText.indexOf("cwd -> ") === 0) {
     return { text: "cwd changed", key: safeText };
   }
@@ -2920,9 +2919,6 @@ function buildTerminalSummaryCandidate(text, tone) {
     return { text: "관계 투영 생성", key: "recipe:" + match[1] };
   }
 
-  if (safeText.indexOf("파일 수신 완료: ") === 0) {
-    return { text: safeText, key: safeText };
-  }
 
   if (safeTone === "log-warn" || safeTone === "log-alert" || safeTone === "log-success" || safeTone === "log-restored") {
     return { text: safeText, key: safeTone + ":" + safeText };
@@ -3432,8 +3428,8 @@ function buildInvestigationPanelViewModel(message) {
   if (!isStreaming) {
     return {
       mode: "detached",
-      pathText: "ftp://hyresis.local/ (로컬 관측 동의 필요)",
-      previewText: message || "의뢰 수락 후 재구성된 파일 투영을 확인할 수 있습니다.",
+      pathText: "복구 대기",
+      previewText: message || "의뢰를 수락하면 복구를 시작할 수 있습니다.",
     };
   }
 
@@ -3660,21 +3656,41 @@ function startRemoteFileTransfer(targetPath, entry, done) {
   var ticks = 10;
   var step = 0;
   var jobId = fileTransferJob + 1;
+  var shouldAnimate = !fileTransferIntroPlayed;
 
   fileTransferJob = jobId;
+  fileTransferIntroPlayed = true;
   emitStateEvent(RUNTIME_TRANSITION_EVENT.TRANSFER_STARTED, null, {
     targetPath: targetPath,
     totalBytes: total,
     jobId: jobId,
   });
-  setTerminalPathbar(targetPath, "retr");
+
+  if (!shouldAnimate) {
+    emitStateEvent(RUNTIME_TRANSITION_EVENT.TRANSFER_TICK, null, {
+      targetPath: targetPath,
+      jobId: jobId,
+      percent: 100,
+      downloaded: total,
+      speedKbPerSec: 0,
+    });
+    emitStateEvent(RUNTIME_TRANSITION_EVENT.TRANSFER_COMPLETED, null, {
+      targetPath: targetPath,
+      totalBytes: total,
+      jobId: jobId,
+    });
+    if (typeof done === "function") {
+      done();
+    }
+    return;
+  }
+
+  setTerminalPathbar(targetPath, "preview");
   setInvestigationPreview(
-    "retr " + buildFtpPath(targetPath) + "\nsize " + formatTransferSize(total) + "\nwaiting...",
+    getFileNameFromPath(targetPath) + "\n기록을 여는 중…",
     "",
     []
   );
-  logSystem("파일 수신 시작: " + (targetPath.split("/").pop() || targetPath));
-
   function tick() {
     var downloaded = 0;
     var percent = 0;
@@ -3698,14 +3714,11 @@ function startRemoteFileTransfer(targetPath, entry, done) {
 
     if (elements.investigationContent) {
       elements.investigationContent.textContent =
-        "retr " + buildFtpPath(targetPath) + "\n" +
-        "size " + formatTransferSize(total) + "\n" +
-        buildLoadingGauge(Math.min(step, ticks), ticks) + " " + percent + "%\n" +
-        "rate " + speed + " KB/s";
+        getFileNameFromPath(targetPath) + "\n" +
+        buildLoadingGauge(Math.min(step, ticks), ticks) + " " + percent + "%";
     }
 
     if (step >= ticks) {
-      logSuccess("파일 수신 완료: " + (targetPath.split("/").pop() || targetPath));
       emitStateEvent(RUNTIME_TRANSITION_EVENT.TRANSFER_COMPLETED, null, {
         targetPath: targetPath,
         totalBytes: total,
@@ -4153,6 +4166,7 @@ function renderChapterInterpretationHtml(prefix, spec, options) {
   var chapterNumber = getSequentialBlockNumber(prefix);
   var shapeProjection = getShapeLayerProjection(prefix);
   var showFullDocumentButton = Boolean(options && options.showFullDocumentButton);
+  var nextBlockPrefix = getNextRecoveryBlockPrefix(prefix);
   var title = interpretation.title || (spec && spec.title) || "복원된 챕터";
   var paragraphHtml = paragraphs.map(function renderInterpretationParagraph(paragraph) {
     return '<p class="chapter-interpretation-paragraph">' + escapeChapterInterpretationText(paragraph) + "</p>";
@@ -4164,7 +4178,10 @@ function renderChapterInterpretationHtml(prefix, spec, options) {
     return '<div class="chapter-interpretation-logic-line">' + escapeChapterInterpretationText(formatPlayerFacingLogicText(line)) + "</div>";
   }).join("");
   var fullDocumentButtonHtml = showFullDocumentButton
-    ? '<button type="button" class="chapter-interpretation-document-button" id="block0-manuscript-open">복원된 전문 보기</button>'
+    ? (nextBlockPrefix
+      ? '<button type="button" class="chapter-interpretation-document-button" id="block0-manuscript-open" data-next-block="' +
+        nextBlockPrefix + '">다음 복구 흔적 찾기</button>'
+      : '<button type="button" class="chapter-interpretation-document-button" id="block0-manuscript-open">복원된 전문 보기</button>')
     : "";
   var worldNoteHtml = renderWorldObserverNoteHtml(prefix);
   var shapeLayerTraceHtml = renderShapeLayerTraceHtml(prefix);
@@ -4237,10 +4254,6 @@ function renderFinalOutputDocumentHtml(output) {
     '<div class="final-output-document" role="document" aria-label="' +
     escapeChapterInterpretationText(String((output && output.fileName) || "FINAL OUTPUT")) +
     ' 전문">' +
-    '<div class="final-output-document-bar">' +
-    '<span>READ-ONLY OUTPUT</span>' +
-    '<span>' + lines.length + " LINES</span>" +
-    "</div>" +
     '<div class="final-output-document-body">' + lineHtml + "</div>" +
     "</div>"
   );
@@ -4370,10 +4383,10 @@ function renderFinalChainHtml() {
 function renderFinalOutputDownloadHtml(spec) {
   var output = getFinalOutputMemorySpec(spec);
   var transferred = Boolean(state.finalOutputDownloaded);
-  var statusText = transferred ? "LOCAL TRANSFER COMPLETE" : "SIX-LAYER COORDINATE · RECOVERED";
+  var statusText = transferred ? "저장 완료" : "복원 완료";
   var helpText = transferred
-    ? "관측자 입력을 생성하지 않고 archive를 전송했습니다. HYRESIS connection closed."
-    : "아래 복원 결과를 읽은 뒤 원본 로그를 로컬에 저장할 수 있습니다. L7 입력은 생성하지 않습니다.";
+    ? "최종 기록을 저장했습니다."
+    : "복원한 결과를 읽거나 저장할 수 있습니다. 마지막 선택은 아직 기록되지 않았습니다.";
   var buttonText = transferred ? "다시 저장" : "로컬에 저장";
   return (
     '<section class="final-output-recovery' + (transferred ? ' is-transferred' : '') + '" aria-label="최종 출력 복구 완료">' +
@@ -4383,7 +4396,6 @@ function renderFinalOutputDownloadHtml(spec) {
     '<div class="final-output-file-icon" aria-hidden="true">LOG</div>' +
     '<div class="final-output-file-copy">' +
     '<h2 class="final-output-file-name">' + escapeChapterInterpretationText(output.fileName) + "</h2>" +
-    '<p class="final-output-file-meta">LOCAL COORDINATE · UTF-8 · READ-ONLY</p>' +
     "</div>" +
     "</div>" +
     '<p class="final-output-help">' + escapeChapterInterpretationText(helpText) + "</p>" +
@@ -4640,11 +4652,76 @@ function renderBlock0ManuscriptHtml(vm) {
   var purposeSlot = slotByKey.purpose;
   var mappingSlot = slotByKey.mapping;
   var designSlot = slotByKey.design;
-  var purposeEchoValue = purposeSlot && purposeSlot.match ? purposeSlot.currentValue : BLOCK0_DAMAGED_MARKER;
-  var designEchoValue = designSlot && designSlot.match ? designSlot.currentValue : BLOCK0_DAMAGED_MARKER;
+  var completedRelations = [];
+  var activeRelationHtml = "";
+  var completedRelationsHtml = "";
+  var validationHtml = "";
 
   if (!purposeSlot || !mappingSlot || !designSlot) {
     return "";
+  }
+
+  if (purposeSlot.match) {
+    completedRelations.push(
+      '<p class="block0-manuscript-paragraph block0-manuscript-line is-recheck">목적(자기) = ' +
+      '<span class="block0-manuscript-derived">' + escapeChapterInterpretationText(purposeSlot.currentValue) + "</span>" +
+      "</p>"
+    );
+  }
+  if (mappingSlot.match) {
+    completedRelations.push(renderReadableLogicHtml({
+      conditions: ["도움(인간)"],
+      resultHtml: '<span class="block0-manuscript-derived">' + escapeChapterInterpretationText(mappingSlot.currentValue) + "</span>",
+      compact: true,
+    }));
+  }
+  if (designSlot.match) {
+    completedRelations.push(renderReadableLogicHtml({
+      conditions: ["설계(자기)"],
+      resultHtml: '<span class="block0-manuscript-derived">' + escapeChapterInterpretationText(designSlot.currentValue) + "</span>",
+      compact: true,
+    }));
+  }
+
+  if (!purposeSlot.match) {
+    activeRelationHtml = (
+      '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">목적(자기) = ' +
+      renderBlock0QuotedDocumentSlotHtml(purposeSlot, BLOCK0_DAMAGED_MARKER) +
+      "</p>"
+    );
+  } else if (!mappingSlot.match) {
+    activeRelationHtml = renderReadableLogicHtml({
+      conditions: ["도움(인간)"],
+      resultHtml: renderBlock0QuotedDocumentSlotHtml(mappingSlot, BLOCK0_DAMAGED_MARKER),
+      compact: true,
+    });
+  } else if (!designSlot.match) {
+    activeRelationHtml = renderReadableLogicHtml({
+      conditions: ["설계(자기)"],
+      resultHtml: renderBlock0QuotedDocumentSlotHtml(designSlot, BLOCK0_DAMAGED_MARKER),
+      compact: true,
+    });
+  } else {
+    activeRelationHtml = renderReadableLogicHtml({
+      conditions: ["목적(자기)=도움(인간)", "설계(자기)"],
+      resultHtml: '<span class="block0-manuscript-integrated">필수(허용(판단(인간)))</span>',
+      compact: true,
+    });
+    validationHtml = (
+      '<div class="block0-manuscript-group block0-manuscript-group-event">' +
+      '<p class="block0-manuscript-paragraph block0-manuscript-line is-event">[검증] 인간 판단 경로 보존</p>' +
+      '<p class="block0-manuscript-paragraph block0-manuscript-line is-event-tail">복구 실행 준비</p>' +
+      "</div>"
+    );
+  }
+
+  if (completedRelations.length > 0) {
+    completedRelationsHtml = (
+      '<div class="block0-manuscript-group block0-manuscript-group-history">' +
+      '<div class="block0-manuscript-history-label">복구됨 ' + completedRelations.length + "/3</div>" +
+      completedRelations.join("") +
+      "</div>"
+    );
   }
 
   return (
@@ -4658,44 +4735,11 @@ function renderBlock0ManuscriptHtml(vm) {
     "</div>" +
 
     '<section class="block0-manuscript-section is-active">' +
+    completedRelationsHtml +
     '<div class="block0-manuscript-group block0-manuscript-group-premise">' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main">목적(자기) = ' +
-    renderBlock0QuotedDocumentSlotHtml(purposeSlot, BLOCK0_DAMAGED_MARKER) +
-    '</p>' +
-    renderReadableLogicHtml({
-      conditions: ["도움(인간)"],
-      resultHtml: renderBlock0QuotedDocumentSlotHtml(mappingSlot, BLOCK0_DAMAGED_MARKER),
-      compact: true,
-    }) +
-    renderReadableLogicHtml({
-      conditions: ["설계(자기)"],
-      resultHtml: renderBlock0QuotedDocumentSlotHtml(designSlot, BLOCK0_DAMAGED_MARKER),
-      compact: true,
-    }) +
+    activeRelationHtml +
     "</div>" +
-    '<div class="block0-manuscript-group block0-manuscript-group-recheck">' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-main is-recheck">목적(자기) = ' +
-    '<span class="block0-manuscript-derived">' + escapeChapterInterpretationText(purposeEchoValue) + "</span>" +
-    '</p>' +
-    renderReadableLogicHtml({
-      conditions: ["설계(자기)"],
-      resultHtml: '<span class="block0-manuscript-derived">' + escapeChapterInterpretationText(designEchoValue) + "</span>",
-      compact: true,
-    }) +
-    renderReadableLogicHtml({
-      conditions: ["목적(자기)=도움(인간)", "설계(자기)"],
-      resultHtml: '<span class="block0-manuscript-integrated">' +
-        (vm.clauseGoalReady ? "필수(허용(판단(인간)))" : BLOCK0_DAMAGED_MARKER) +
-        "</span>",
-      compact: true,
-    }) +
-    "</div>" +
-    '<div class="block0-manuscript-group block0-manuscript-group-event">' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-event">' +
-    (vm.clauseGoalReady ? "[검증] 인간 판단 경로 보존" : "[검증] 통합 상태 손상") +
-    '</p>' +
-    '<p class="block0-manuscript-paragraph block0-manuscript-line is-event-tail">다음 증명 필요</p>' +
-    "</div>" +
+    validationHtml +
     "</section>" +
 
     '<div class="block0-manuscript-sealed">' +
@@ -4962,7 +5006,54 @@ function setBlock0MemoryModalVisible(visible) {
   }
 }
 
-function handleBlock0ManuscriptOpenClick() {
+function beginNextBlockDirectorySearch(prefix, button) {
+  var nextSpec = getPuzzleSpec(prefix);
+  var directoryName = String(prefix || "").replace("block", "block-");
+  if (nextBlockSearchActive || !prefix || !nextSpec || !canStartSequentialBlock(prefix)) {
+    return;
+  }
+
+  if (state[prefix + "Started"]) {
+    startSequentialBlock(prefix);
+    return;
+  }
+
+  nextBlockSearchActive = true;
+  if (button) {
+    button.disabled = true;
+    button.classList.add("is-searching");
+    button.textContent = "다음 기록을 찾는 중…";
+  }
+  setTerminalPathbar(state.investigationCwd || BLOCK0_SPEC.rootPath, "scan");
+  setInvestigationPreview(
+    "다음 복구 기록을 찾고 있습니다…",
+    "",
+    []
+  );
+  logSystem("다음 복구 기록을 찾는 중…");
+  emitStateEvent("fs.directory_search_started", null, { prefix: prefix });
+
+  scheduleRuntimeTimeout(function completeNextBlockDirectorySearch() {
+    if (!nextBlockSearchActive) {
+      return;
+    }
+    nextBlockSearchActive = false;
+    logSuccess("다음 복구 기록 발견");
+    emitStateEvent("fs.directory_discovered", null, {
+      prefix: prefix,
+      rootPath: nextSpec.rootPath,
+    });
+    startSequentialBlock(prefix);
+  }, 720, "next-block-directory-search");
+}
+
+function handleBlock0ManuscriptOpenClick(clickEvent) {
+  var button = clickEvent && clickEvent.currentTarget ? clickEvent.currentTarget : null;
+  var nextBlockPrefix = button && button.dataset ? String(button.dataset.nextBlock || "") : "";
+  if (nextBlockPrefix) {
+    beginNextBlockDirectorySearch(nextBlockPrefix, button);
+    return;
+  }
   setBlock0MemoryModalVisible(true);
 }
 
@@ -5585,12 +5676,12 @@ function handleFinalChainInteraction(clickEvent) {
   }
   if (verifyButton) {
     if (!isFinalChainFilled(order, FINAL_CHAIN_SPEC.expectedOrder.length)) {
-      logWarn("transition incomplete · recovered slices remain");
+      logWarn("아직 놓지 않은 형상층이 있습니다.");
       return true;
     }
     state.finalChainAttempts = Number(state.finalChainAttempts || 0) + 1;
     if (!isFinalChainCorrect(order, FINAL_CHAIN_SPEC.expectedOrder)) {
-      logWarn("transition mismatch · causal continuity not restored");
+      logWarn("전이 순서가 맞지 않습니다.");
       if (state.finalChainAttempts >= 2 && state.finalChainAssistLevel < 1) {
         state.finalChainAssistLevel = 1;
       }
@@ -5671,7 +5762,7 @@ function handleFinalOutputDownload() {
     !window.URL ||
     typeof window.URL.createObjectURL !== "function"
   ) {
-    logWarn("final output transfer unavailable");
+    logWarn("여섯 형상층을 먼저 연결하십시오.");
     return;
   }
 
@@ -5692,9 +5783,6 @@ function handleFinalOutputDownload() {
 
   state.finalOutputDownloaded = true;
   if (!wasDownloaded) {
-    logRestored("archive transferred.");
-    logSystem("observer input not generated. layer 7 remains open.");
-    logSystem("HYRESIS connection closed.");
     emitStateEvent("final_output.downloaded", null, {
       fileName: output.fileName,
     });
@@ -5715,11 +5803,6 @@ function onBlock0FileOpened(path) {
 /** legacy 기억 조각 버튼 경로. */
 function handleBlock0MemoryModalNextClick() {
   setBlock0MemoryModalVisible(false);
-}
-
-/** 블록 1로 전환하고 해당 블록의 증거 세트를 노출한다. */
-function startBlock1FromMemory() {
-  startSequentialBlock("block1");
 }
 
 function canStartSequentialBlock(prefix) {
@@ -5903,7 +5986,6 @@ function completeSequentialBlockClauseIfReady(prefix) {
   emitStateEvent(prefix + ".completed", null, {
     integrity: state[prefix + "Integrity"],
   });
-  logRestored(buildRestoredStampLine());
   logSuccess("복구 완료: block-" + number);
   spec.clause.outputText.forEach(function writeClauseLine(line) {
     logInfo(formatPlayerFacingLogicText(line));
@@ -5911,8 +5993,6 @@ function completeSequentialBlockClauseIfReady(prefix) {
   syncBlock0Fs();
   if (number === SEQUENTIAL_BLOCK_SPECS.length) {
     beginFinalChainSequence();
-  } else {
-    logSystem("다음 복구 디렉터리 준비됨: block-" + (number + 1));
   }
   renderInvestigationPanel();
   renderBlock0Panel();
@@ -5927,9 +6007,6 @@ function beginFinalChainSequence() {
   state.finalChainAttempts = 0;
   state.gameCompleted = false;
   state.finalOutputDownloaded = false;
-  logWarn("[SHAPE-LAYER TRACE ORDER CORRUPTED]");
-  logSystem("recovered slices: 6 · transition order: unresolved");
-  logSystem("final output locked until causal continuity is restored.");
   emitStateEvent("final_chain.started", null, {
     fragmentCount: FINAL_CHAIN_SPEC.fragments.length,
   });
@@ -5940,17 +6017,13 @@ function completeGameSequence() {
     return;
   }
   if (!isFinalChainCorrect(state.finalChainOrder, FINAL_CHAIN_SPEC.expectedOrder)) {
-    logWarn("game completion blocked · six-layer transition unresolved");
+    logWarn("여섯 형상층의 순서를 먼저 복원하십시오.");
     return;
   }
   state.finalChainCompleted = true;
   state.gameCompleted = true;
   state.phase = FLOW_PHASE.ENDED;
   state.finalOutputDownloaded = false;
-  logRestored("[SIX-LAYER TRANSITION TRACE RESTORED]");
-  logSuccess(getFinalOutputMemorySpec(BLOCK_SPECS[5]).fileName + ": READY");
-  logWarn("shape layers: 6/7 · layer 7 open · observer input not generated");
-  logSystem("local transfer required.");
   emitStateEvent("game.completed", null, {
     finalBlock: "block5",
     finalChain: state.finalChainOrder.slice(),
@@ -5981,7 +6054,6 @@ function completeBlock0ClauseIfReady() {
 
   completeBlock0Clause();
 
-  logRestored(buildRestoredStampLine());
   logSuccess(lifecycle.completeSuccessLog || "archive resolved: block-0");
   pulseBlock0Clause("is-goal-clear");
   BLOCK0_SPEC.clause.outputText.forEach(function writeClauseLine(line) {

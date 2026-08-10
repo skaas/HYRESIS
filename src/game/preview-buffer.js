@@ -220,7 +220,9 @@ export function renderPreviewBufferWithTagLinks(options) {
   var fileSpecByPath = (options && options.fileSpecByPath) || {};
   var collectedTags = (options && options.collectedTags) || [];
   var extractedPreview = extractLeadingPreviewMeta(lines);
-  var safeLines = extractedPreview.bodyLines;
+  var safeLines = extractedPreview.bodyLines.filter(function hideIntegrityMetadata(line) {
+    return String(line || "").trim().indexOf("hashline=") !== 0;
+  });
   var fileSpec = fileSpecByPath[path] || null;
   var candidates = fileSpec && Array.isArray(fileSpec.candidates) ? fileSpec.candidates.slice() : [];
   var lineIndex = 0;
@@ -233,7 +235,6 @@ export function renderPreviewBufferWithTagLinks(options) {
   var shell = null;
   var toolbar = null;
   var titleNode = null;
-  var metaNode = null;
   var body = null;
   var metaSummaryNode = null;
   var lineNumberNode = null;
@@ -271,23 +272,14 @@ export function renderPreviewBufferWithTagLinks(options) {
   if (fileSpec && fileSpec.sourceLabel) {
     headerParts.push("출처 " + fileSpec.sourceLabel);
   }
-  if (fileSpec && fileSpec.privacyLabel) {
-    headerParts.push("개인정보 " + fileSpec.privacyLabel);
-  }
-
   metaSummaryNode = document.createElement("div");
   metaSummaryNode.className = "preview-file-summary";
   metaSummaryNode.textContent = headerParts.join("  |  ");
-
-  metaNode = document.createElement("div");
-  metaNode.className = "preview-file-meta";
-  metaNode.textContent = String(safeLines.length) + "줄 · 읽기 전용";
 
   toolbar.appendChild(titleNode);
   if (headerParts.length > 0) {
     toolbar.appendChild(metaSummaryNode);
   }
-  toolbar.appendChild(metaNode);
   shell.appendChild(toolbar);
 
   body = document.createElement("div");

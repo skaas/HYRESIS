@@ -127,12 +127,9 @@ export const BLOCK1_SPEC = {
   },
 
   lifecycle: {
-    startPanelMessage: "archive mount: block-1",
+    startPanelMessage: "파일을 열어 증거를 확인하세요.",
     startLogs: [
-      { text: "archive mount: block-1", tone: "log-success" },
-      { text: "memory segment replay active", tone: "log-muted" },
-      { text: "observation trace detected", tone: "log-muted" },
-      { text: "조작 안내: 수집한 조각은 소모되지 않으며 같은 조각을 여러 인자에 다시 놓을 수 있습니다.", tone: "log-muted" },
+      { text: "같은 단면은 여러 연결점에 다시 사용할 수 있습니다.", tone: "log-muted" },
     ],
   },
 };

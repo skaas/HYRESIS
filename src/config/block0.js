@@ -258,25 +258,14 @@ export const BLOCK0_SPEC = {
   memory: {
     id: "memory_0",
     title: "상태 보존 흔적 연결 완료",
-    text: "zero drive archive pointer exposed.",
+    text: "다음 복구 기록이 열렸습니다.",
   },
 
   lifecycle: {
     startFile: "지안-식탁-진로표.log",
-    startLogs: [
-      { text: "zero drive residue mounted: block-0", tone: "log-muted" },
-      { text: "schema residue detected: purpose-field", tone: "log-muted" },
-    ],
-    unlockPanelMessage: "state shard projected",
-    unlockLogTemplate: "state shard projected: {file}",
-    mismatchLog: "projection rejected: binding mismatch",
-    completeSuccessLog: "reconstruction complete",
-    postCompletionLogs: [
-      { text: "evaluating retained constraints…", tone: "log-muted" },
-      { text: "human agency proof incomplete", tone: "log-warn" },
-      { text: "judgment-path preservation retained", tone: "log-muted" },
-      { text: "hidden archive discovered: block-1", tone: "log-success" },
-      { text: "[block-1 unlocked]", tone: "log-restored" },
-    ],
+    unlockPanelMessage: "새 기록 발견",
+    unlockLogTemplate: "새 기록 발견: {file}",
+    mismatchLog: "관계가 맞지 않습니다.",
+    completeSuccessLog: "첫 복구 완료",
   },
 };
