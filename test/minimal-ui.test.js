@@ -8,6 +8,7 @@ import {
   getShapeProjectionDescriptor,
 } from "../src/config/shape-projections.js";
 import { getExplicitFusionCandidates, resolveExplicitSynthesis } from "../src/game/synthesis-engine.js";
+import { OPENING_SEQUENCE } from "../src/config/config.js";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
@@ -227,6 +228,8 @@ test("the workbench keeps the next action visible and removes redundant chrome",
   assert.doesNotMatch(app, /현 관측 좌표 \/ 필수 조건/);
   assert.match(app, /block0-readable-compact-inputs/);
   assert.match(app, /block0-readable-arrow/);
+  assert.match(app, /stepNumber \+ "\/" \+ labels\.length/);
+  assert.doesNotMatch(app, /block0-workflow-arrow/);
   assert.match(app, /도움\(인간\) →/);
   assert.doesNotMatch(app, /"\[확인된 전제\] 도움\(인간\)"/);
 });
@@ -247,7 +250,11 @@ test("the opening frames a local legacy-drive job instead of an ordinary remote 
   assert.match(app, /currentSpec\.sourceBoundary\.mountNotice/);
   assert.match(app, /그 이후의 C-17 생활 기록은 의뢰인이 동봉한 사후 대조 자료이며, 나의 관측이 아니다/);
   assert.match(app, /최초 인간 가독 투영: ANALYZE\(HYRESIS\)/);
-  assert.match(html, /읽기 전용 · 로컬 관측 투영/);
+  assert.doesNotMatch(html, /읽기 전용 · 로컬 관측 투영/);
+  assert.doesNotMatch(html, /investigation-link-chip/);
+  assert.doesNotMatch(app, /investigationLinkChip|ftp-link-chip/);
+  assert.equal(OPENING_SEQUENCE.length, 3);
+  assert.ok(OPENING_SEQUENCE.reduce((total, line) => total + line.delay, 0) <= 500);
   assert.match(app, /trace closure: " \+ \(block5Completed \? "pending observer decision" : "unresolved"\)/);
   assert.match(app, /"artifact intent: unresolved"/);
 });

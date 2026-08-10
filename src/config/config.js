@@ -14,10 +14,7 @@ export const GAME_CONFIG = {
  * app.js의 scheduleNextOpeningLine()에서 delay를 간격으로 사용한다.
  */
 export const OPENING_SEQUENCE = [
-  { text: "[BOOT] HYRESIS ARCHIVE GATEWAY", tone: "log-muted", delay: 260 },
-  { text: "[BOOT] runtime-shell init", tone: "log-muted", delay: 220 },
-  { text: "[BOOT] secure transport init", tone: "log-muted", delay: 220 },
-  { text: "[BOOT] mounting local observer coordinate", tone: "log-muted", delay: 260 },
-  { text: "[CHECK] archive integrity: degraded", tone: "log-warn", delay: 280 },
-  { text: "[READY] operator authentication required", tone: "log-emphasis", delay: 300 },
+  { text: "[BOOT] HYRESIS LOCAL ARCHIVE", tone: "log-muted", delay: 100 },
+  { text: "[CHECK] integrity degraded", tone: "log-warn", delay: 130 },
+  { text: "[READY] observer authorization required", tone: "log-emphasis", delay: 160 },
 ];

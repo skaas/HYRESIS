@@ -127,7 +127,6 @@ export const elements = {
   terminalLogToggle: null,
   terminalSummaryText: null,
   investigationPanel: null,
-  investigationLinkChip: null,
   investigationPath: null,
   investigationList: null,
   investigationContent: null,

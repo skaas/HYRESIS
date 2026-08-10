@@ -81,7 +81,6 @@ import { createSeededRng, createSimulationEngine } from "./src/sim/engine.js?v=2
  * - ATTACHING: 인증 성공 후 채널 attach 연출
  * - STREAMING: 로컬 재구성 셸 사용 가능 상태
  */
-var ftpLinkTimer = null;
 var fileTransferJob = 0;
 var previewFilePath = "";
 var previewFileLines = [];
@@ -2437,7 +2436,6 @@ function handleDomContentLoaded() {
   configureShellMode();
   bindInputEvents();
   startSimulationAutoClock();
-  startFtpLinkTicker();
   startOpeningSequence();
 }
 
@@ -2468,7 +2466,6 @@ function cacheElements() {
   elements.terminalLogToggle = document.getElementById("terminal-log-toggle");
   elements.terminalSummaryText = document.getElementById("terminal-summary-text");
   elements.investigationPanel = document.getElementById("investigation-panel");
-  elements.investigationLinkChip = document.getElementById("investigation-link-chip");
   elements.investigationPath = document.getElementById("investigation-path");
   elements.investigationList = document.getElementById("investigation-list");
   elements.investigationContent = document.getElementById("investigation-content");
@@ -2839,24 +2836,6 @@ function startInvestigationMode() {
 // ----- 연결 상태/공통 UI 토글 -----
 
 /** 좌측 패널 링크 지연값을 주기적으로 갱신한다(분위기 연출용). */
-function updateFtpLinkChip() {
-  if (!elements.investigationLinkChip) {
-    return;
-  }
-
-  var latency = getSimulationRandomInt(70, 140);
-  elements.investigationLinkChip.textContent = latency + "ms";
-}
-
-/** 링크 지연값 ticker 시작(중복 시작 방지). */
-function startFtpLinkTicker() {
-  if (!elements.investigationLinkChip || ftpLinkTimer) {
-    return;
-  }
-  updateFtpLinkChip();
-  ftpLinkTimer = scheduleRuntimeInterval(updateFtpLinkChip, 1200, "ftp-link-chip");
-}
-
 /** 좌측 탐색 패널 표시 상태 제어. */
 function setInvestigationPanelVisible(visible) {
   var isVisible = Boolean(visible);
@@ -4732,22 +4711,19 @@ function renderBlock0ManuscriptHtml(vm) {
 function renderBlock0WorkflowStatus(vm) {
   var labels = ["기록 읽기", "단면 수집", "관계 연결"];
   var awaitingFinalChain = getActivePuzzlePrefix() === "block5" && state.block5Completed && !state.finalChainCompleted;
-  var stepHtml = labels.map(function renderWorkflowStep(label, index) {
-    var stepNumber = index + 1;
-    var stepClass = "block0-workflow-step";
-    if (vm.clauseCompleted || stepNumber < vm.workflowStep) {
-      stepClass += " is-done";
-    } else if (stepNumber === vm.workflowStep) {
-      stepClass += " is-current";
-    }
-    return '<span class="' + stepClass + '"><b>' + stepNumber + '</b> ' + label + "</span>";
-  }).join('<span class="block0-workflow-arrow" aria-hidden="true">→</span>');
+  var stepNumber = Math.max(1, Math.min(labels.length, Number(vm.workflowStep || 1)));
+  var stepLabel = labels[stepNumber - 1];
   var metaText = awaitingFinalChain
     ? "형상 연쇄 " + ensureFinalChainRuntimeState().filter(Boolean).length + "/6"
     : (vm.clauseCompleted
       ? "복구 완료"
       : "무결성 " + vm.integrity + "% · 단면 " + vm.tags.length);
-  return '<div class="block0-workflow">' + stepHtml + '<span class="block0-workflow-meta">' + metaText + "</span></div>";
+  return (
+    '<div class="block0-workflow">' +
+    '<span class="block0-workflow-step is-current"><b>' + stepNumber + "/" + labels.length + "</b> " + stepLabel + "</span>" +
+    '<span class="block0-workflow-meta">' + metaText + "</span>" +
+    "</div>"
+  );
 }
 
 function renderBlock0Panel() {
