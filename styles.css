@@ -4069,6 +4069,895 @@ button.preview-dialogue-speaker.is-active {
   outline-offset: 2px;
 }
 
+/* ---------------------------------------
+ * TUIOS-inspired window manager shell
+ * ------------------------------------- */
+:root {
+  --bg: #050708;
+  --panel: #090d0e;
+  --panel-raised: #0d1213;
+  --line: #263031;
+  --line-strong: #506160;
+  --text: #dbe5e1;
+  --muted: #788783;
+  --accent: #9ee6bd;
+  --accent-ink: #07100b;
+  --focus: #c3f6d9;
+  --tui-orange: #e7a85b;
+}
+
+body {
+  background:
+    radial-gradient(circle at 50% -25%, rgba(103, 151, 130, 0.09), transparent 38%),
+    #030506;
+}
+
+.app {
+  padding: 10px;
+}
+
+.terminal {
+  position: relative;
+  max-width: none;
+  padding: 0;
+  border: 1px solid #33403f;
+  background: #06090a;
+  display: grid;
+  grid-template-rows: 31px minmax(0, 1fr) 25px;
+  box-shadow: 0 18px 70px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #030405;
+}
+
+.tui-os-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.tui-os-actions button {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid #2c3735;
+  border-radius: 0;
+  background: #090d0e;
+  color: #788781;
+  font: 8px/1 inherit;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.tui-os-actions button:hover,
+.tui-os-actions button:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#tui-notification-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 13px;
+  height: 13px;
+  margin-left: 3px;
+  background: #1b2c23;
+  color: var(--accent);
+}
+
+.tui-topbar,
+.tui-statusbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.tui-topbar {
+  border-bottom: 1px solid var(--line-strong);
+  background: #0d1213;
+}
+
+.tui-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 13px 0 8px;
+  color: #d8e6df;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.tui-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tui-workspaces {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.tui-workspace {
+  display: flex;
+  align-items: center;
+  padding: 0 13px;
+  border-left: 1px solid #202829;
+  color: #65736f;
+}
+
+.tui-workspace.is-active {
+  background: #17201d;
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.tui-session {
+  margin-left: 4px;
+  padding: 0 10px;
+  color: #85938f;
+}
+
+.tui-notification-stack {
+  position: absolute;
+  right: 12px;
+  bottom: 38px;
+  z-index: 300;
+  width: min(350px, calc(100% - 24px));
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.tui-notification-stack.is-visible {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tui-recovery-notification {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: rgba(8, 14, 12, 0.97);
+  color: #c9d7d1;
+  box-shadow: 9px 10px 28px rgba(0, 0, 0, 0.58);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tui-recovery-notification:hover,
+.tui-recovery-notification:focus-visible {
+  background: #122019;
+}
+
+.tui-notification-kind {
+  color: var(--accent);
+  font-size: 8px;
+  letter-spacing: 0.13em;
+}
+
+.tui-recovery-notification b {
+  color: #e1ece7;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tui-notification-gloss {
+  color: #90a09a;
+  font-size: 10px;
+}
+
+.tui-recovery-notification small {
+  margin-top: 3px;
+  color: #5f7069;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.tui-notification-center {
+  position: absolute;
+  top: 33px;
+  right: 7px;
+  z-index: 310;
+  width: min(360px, calc(100% - 14px));
+  max-height: calc(100% - 68px);
+  border: 1px solid #4a5a56;
+  background: rgba(7, 11, 11, 0.98);
+  box-shadow: 12px 15px 38px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+}
+
+.tui-notification-center.is-hidden {
+  display: none;
+}
+
+.tui-notification-center > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 29px;
+  padding-left: 9px;
+  border-bottom: 1px solid #2e3936;
+  color: var(--accent);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.tui-notification-center > header button {
+  align-self: stretch;
+  width: 29px;
+  border: 0;
+  border-left: 1px solid #2e3936;
+  border-radius: 0;
+  background: transparent;
+  color: #82918b;
+  cursor: pointer;
+}
+
+#tui-notification-history {
+  max-height: min(480px, calc(100vh - 110px));
+  padding: 5px;
+  overflow-y: auto;
+}
+
+.tui-notification-history-item {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-bottom: 1px solid #202a27;
+  border-radius: 0;
+  background: transparent;
+  color: #99a8a2;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tui-notification-history-item:hover {
+  background: #101914;
+}
+
+.tui-notification-history-item span {
+  color: var(--accent);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+.tui-notification-history-item b {
+  color: #ced9d4;
+  font-size: 10px;
+}
+
+.tui-notification-history-item small,
+.tui-notification-empty {
+  color: #5d6b66;
+  font-size: 8px;
+}
+
+.tui-notification-empty {
+  padding: 20px;
+  text-align: center;
+  letter-spacing: 0.1em;
+}
+
+.tui-status-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 7px rgba(158, 230, 189, 0.65);
+}
+
+.terminal-workspace {
+  position: relative;
+  display: block;
+  padding: 1px;
+  background: #384443;
+  overflow: hidden;
+}
+
+.stage-workspace {
+  position: absolute;
+  inset: 1px;
+  display: block;
+  background: #384443;
+}
+
+.investigation-panel,
+.recovery-shell,
+.terminal-pane {
+  border: 0;
+  border-radius: 0;
+  background: #080c0d;
+}
+
+.tui-window {
+  position: absolute;
+  min-width: 260px;
+  min-height: 28px;
+  border: 1px solid #3b4947;
+  box-shadow: 8px 10px 24px rgba(0, 0, 0, 0.4);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.tui-window.is-window-focused {
+  border-color: var(--accent);
+  box-shadow: 10px 14px 36px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(158, 230, 189, 0.16);
+}
+
+.tui-window.is-window-moving {
+  transition: none;
+  opacity: 0.94;
+  cursor: grabbing;
+  user-select: none;
+}
+
+.tui-window-handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tui-window-handle:active {
+  cursor: grabbing;
+}
+
+.investigation-panel.tui-window {
+  left: 1.2%;
+  top: 2.5%;
+  width: 43%;
+  height: 90%;
+}
+
+.recovery-shell.tui-window {
+  left: 42%;
+  top: 5%;
+  width: 56.5%;
+  height: 92%;
+}
+
+.terminal-pane.tui-window {
+  left: 9%;
+  bottom: 3%;
+  width: 48%;
+  height: auto;
+  max-height: 50%;
+}
+
+.tui-window.is-window-maximized {
+  max-width: none;
+  max-height: none;
+}
+
+.tui-window.is-window-minimized {
+  height: 29px !important;
+  min-height: 29px;
+  overflow: hidden;
+}
+
+.tui-window-controls {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 3px;
+}
+
+.tui-window-controls button {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid #34413f;
+  border-radius: 0;
+  background: #0a0e0f;
+  color: #87948f;
+  font: 10px/1 monospace;
+  cursor: pointer;
+}
+
+.tui-window-controls button:hover,
+.tui-window-controls button:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.investigation-panel {
+  padding: 0;
+  gap: 0;
+}
+
+.investigation-nav,
+.recovery-shell-head,
+.terminal-summary-row {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 1px solid #26302f;
+  background: #111718;
+}
+
+.investigation-nav {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.tui-pane-label,
+.recovery-shell-title {
+  color: #b8c5c1;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.tui-pane-index {
+  color: var(--accent);
+  margin-right: 5px;
+}
+
+.investigation-path {
+  text-align: right;
+  color: #63716d;
+  font-size: 10px;
+}
+
+.ftp-explorer {
+  padding: 9px;
+  gap: 1px;
+  background: #06090a;
+}
+
+.investigation-list,
+.investigation-content,
+.block0-panel,
+.block0-tool-shelf {
+  background-color: #090d0e;
+}
+
+.recovery-shell {
+  grid-template-rows: 28px minmax(0, 1fr) auto;
+}
+
+.recovery-shell-head {
+  display: flex;
+  align-items: center;
+}
+
+.recovery-shell-title {
+  color: var(--accent);
+}
+
+.recovery-shell-badge {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 9px;
+  padding: 2px 6px;
+}
+
+.recovery-shell-dot {
+  width: 6px;
+  height: 6px;
+  border: 1px solid #65736f;
+  background: transparent;
+}
+
+.block-window-dock {
+  display: none;
+  gap: 1px;
+  min-width: 0;
+  padding: 5px 6px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid #34403e;
+  background: #050809;
+  scrollbar-width: thin;
+}
+
+.tui-window.is-window-closed {
+  display: none !important;
+}
+
+.case-window.tui-window {
+  left: 18%;
+  top: 10%;
+  width: min(560px, 64%);
+  height: min(570px, 78%);
+  display: grid;
+  grid-template-rows: 29px minmax(0, 1fr);
+  background: #080c0d;
+}
+
+.case-window-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 7px;
+  border-bottom: 1px solid #34413f;
+  background: #111718;
+}
+
+.case-window-state {
+  margin-left: auto;
+  color: #687873;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+}
+
+.case-window-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(18px, 3vw, 34px);
+  background:
+    linear-gradient(rgba(158, 230, 189, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(158, 230, 189, 0.025) 1px, transparent 1px),
+    #080c0d;
+  background-size: 28px 28px;
+}
+
+.case-window-kicker {
+  color: var(--accent);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.case-window-body h1 {
+  max-width: 430px;
+  margin: 8px 0 9px;
+  color: #e3ece8;
+  font-size: clamp(18px, 2.3vw, 27px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.case-window-body > p {
+  max-width: 440px;
+  margin: 0 0 25px;
+  color: #74827e;
+  font-size: 11px;
+}
+
+.case-process-list {
+  display: grid;
+  gap: 3px;
+}
+
+.case-process {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 9px 6px 3px;
+  border: 1px solid #25302e;
+  border-radius: 0;
+  background: rgba(8, 13, 13, 0.92);
+  color: #aab7b2;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.case-process:hover,
+.case-process:focus-visible {
+  border-color: var(--accent);
+  background: #111a16;
+}
+
+.case-process-tree {
+  align-self: stretch;
+  padding-top: 5px;
+  color: #485653;
+  font-size: 12px;
+}
+
+.case-process-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.case-process-main b {
+  overflow: hidden;
+  color: #c9d6d1;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-process-main small {
+  color: #596864;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.case-process-action {
+  color: var(--accent);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+}
+
+.case-process.is-sealed {
+  border-color: #31513f;
+}
+
+.case-process.is-sealed .case-process-main b::before {
+  content: "✓ ";
+  color: var(--accent);
+}
+
+.case-process.is-system {
+  margin-top: 7px;
+}
+
+.case-session-notice {
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-left: 2px solid var(--accent);
+  background: #101713;
+  color: #91a29b;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  animation: auth-card-in 180ms ease-out;
+}
+
+.tui-taskbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tui-task {
+  position: relative;
+  min-width: 54px;
+  padding: 3px 7px;
+  border: 1px solid #2e3937;
+  border-radius: 0;
+  background: #090d0e;
+  color: #778680;
+  font: 8px/1.1 inherit;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.tui-task-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #101516;
+  border-radius: 50%;
+  background: #f05252;
+  box-shadow: 0 0 7px rgba(240, 82, 82, 0.72);
+  animation: tui-task-dot-in 220ms ease-out;
+}
+
+@keyframes tui-task-dot-in {
+  from { transform: scale(0.35); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.tui-task.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #132019;
+}
+
+.tui-task.is-minimized {
+  border-style: dashed;
+  color: #586560;
+}
+
+.tui-task.is-alert-only {
+  border-color: #64383a;
+  color: #ad7777;
+}
+
+.block-window {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr 1fr;
+  column-gap: 7px;
+  flex: 0 0 112px;
+  height: 38px;
+  padding: 4px 7px;
+  border: 1px solid #273130;
+  border-bottom: 0;
+  border-radius: 0;
+  background: #0b1011;
+  color: #6e7d78;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-window:hover:not(:disabled) {
+  border-color: #60716d;
+  background: #101817;
+  color: #bec9c5;
+}
+
+.block-window.is-active {
+  z-index: 2;
+  border-color: var(--accent);
+  background: #16211c;
+  color: #e1eee8;
+  box-shadow: 3px -3px 0 rgba(158, 230, 189, 0.1);
+}
+
+.block-window.is-completed:not(.is-active) {
+  border-color: #365547;
+}
+
+.block-window.is-locked {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.block-window-number {
+  grid-row: 1 / 3;
+  align-self: center;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.block-window-name,
+.block-window-state {
+  overflow: hidden;
+  font-size: 8px;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.block-window-name {
+  align-self: end;
+  color: currentColor;
+  font-weight: 700;
+}
+
+.block-window-state {
+  color: #65766f;
+}
+
+.block-window.is-active .block-window-state {
+  color: var(--accent);
+}
+
+.terminal-summary-row {
+  display: flex;
+  align-items: center;
+}
+
+.terminal-log-toggle {
+  margin-left: auto;
+  border: 1px solid #41504d;
+  border-radius: 0;
+  background: #0a0e0f;
+  color: #aab7b3;
+  font-family: inherit;
+  text-transform: uppercase;
+}
+
+.terminal-summary-row .tui-window-controls {
+  margin-left: 5px;
+}
+
+.terminal-log-toggle:hover,
+.terminal-log-toggle:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tui-statusbar {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 8px;
+  border-top: 1px solid #202829;
+  background: #101516;
+  color: #71807b;
+  overflow: hidden;
+}
+
+.tui-statusbar b {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.tui-status-help {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tui-statusbar kbd {
+  border: 0;
+  background: transparent;
+  color: #c0cbc7;
+  font: inherit;
+  font-weight: 700;
+}
+
+.investigation-item,
+.block0-tag-btn,
+.block0-tag-slot,
+.workbench-action,
+.block0-profile-card {
+  border-radius: 0;
+}
+
+.investigation-item.is-selected,
+.investigation-item:hover {
+  background: #17231e;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.system-overlay,
+.auth-overlay {
+  backdrop-filter: blur(7px);
+  background: rgba(2, 4, 5, 0.86);
+}
+
+.system-card,
+.auth-card,
+.memory-modal-card {
+  border-radius: 0;
+  border-color: #596a67;
+  box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.32);
+}
+
+@media (max-width: 840px) {
+  .app { padding: 0; }
+  .terminal { grid-template-rows: 31px minmax(0, 1fr) 25px; }
+  .tui-workspace:not(.is-active),
+  .tui-status-help { display: none; }
+  .terminal-workspace { display: grid; overflow: visible; }
+  .stage-workspace { position: static; display: grid; }
+  .tui-window,
+  .investigation-panel.tui-window,
+  .recovery-shell.tui-window,
+  .terminal-pane.tui-window {
+    position: static;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0;
+    max-height: none;
+    box-shadow: none;
+  }
+  .tui-window-controls { display: none; }
+  .case-window.tui-window { width: auto; height: auto; }
+  .tui-os-actions #tui-arrange { display: none; }
+}
+
+@media (max-width: 560px) {
+  .tui-brand { padding-right: 6px; }
+  .tui-workspace { padding: 0 8px; }
+  .tui-session { font-size: 0; }
+  .tui-session .tui-status-dot { margin-right: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

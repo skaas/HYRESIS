@@ -139,6 +139,10 @@ var simulationEngine = null;
 var simulationSeed = (Date.now() >>> 0) || 1;
 var simulationAutoClockTimer = 0;
 var simulationAutoClockLastMs = 0;
+var tuiWindowManager = null;
+var tuiRecoveryNotifications = [];
+var tuiNotificationTimer = 0;
+var tuiUnreadTraceCount = 0;
 
 SEQUENTIAL_BLOCK_SPECS.forEach(function indexSequentialSpec(spec, index) {
   var prefix = "block" + (index + 1);
@@ -2434,6 +2438,7 @@ function handleDomContentLoaded() {
   resetBlock0State();
   configureShellMode();
   bindInputEvents();
+  installTuiWindowManager();
   startSimulationAutoClock();
   startOpeningSequence();
 }
@@ -2469,6 +2474,7 @@ function cacheElements() {
   elements.investigationList = document.getElementById("investigation-list");
   elements.investigationContent = document.getElementById("investigation-content");
   elements.block0Status = document.getElementById("block0-status");
+  elements.blockWindowDock = document.getElementById("block-window-dock");
   elements.block0ToolShelf = document.getElementById("block0-tool-shelf");
   elements.block0ToolNote = document.getElementById("block0-tool-note");
   elements.block0InventoryGroup = document.getElementById("block0-inventory-group");
@@ -2499,6 +2505,9 @@ function cacheElements() {
 
 /** 폼 제출/클릭/스크롤 등 사용자 이벤트를 연결한다. */
 function bindInputEvents() {
+  if (elements.blockWindowDock) {
+    elements.blockWindowDock.addEventListener("click", handleBlockWindowDockClick);
+  }
   if (elements.investigationList) {
     elements.investigationList.addEventListener("click", handleInvestigationItemClick);
     elements.investigationList.addEventListener("dragstart", handleInvestigationItemDragStart);
@@ -4770,10 +4779,452 @@ function renderBlock0WorkflowStatus(vm) {
   );
 }
 
+function installTuiWindowManager() {
+  var workspace = document.getElementById("terminal-workspace");
+  var windows = Array.prototype.slice.call(document.querySelectorAll("[data-tui-window]"));
+  var topZ = 20;
+
+  function getWindowByName(name) {
+    return document.querySelector('[data-tui-window="' + String(name || "") + '"]');
+  }
+
+  function focusWindow(windowElement) {
+    var taskbar = document.getElementById("tui-taskbar");
+    topZ += 1;
+    windows.forEach(function clearFocus(item) {
+      item.classList.toggle("is-window-focused", item === windowElement);
+    });
+    windowElement.style.zIndex = String(topZ);
+    if (taskbar) {
+      Array.prototype.forEach.call(taskbar.querySelectorAll("[data-open-window]"), function updateTaskFocus(task) {
+        task.classList.toggle("is-active", task.dataset.openWindow === windowElement.dataset.tuiWindow);
+      });
+    }
+  }
+
+  function openWindow(name) {
+    var windowElement = getWindowByName(name);
+    var wasClosed;
+    if (!windowElement) {
+      return;
+    }
+    if (name === "blocks") {
+      tuiUnreadTraceCount = 0;
+    }
+    wasClosed = windowElement.classList.contains("is-window-closed");
+    windowElement.classList.remove("is-window-closed", "is-window-minimized");
+    if (wasClosed) {
+      autoPlaceWindow(windowElement);
+    }
+    focusWindow(windowElement);
+    refreshTuiOsShell();
+  }
+
+  function setWindowRect(windowElement, left, top, width, height) {
+    if (!windowElement) {
+      return;
+    }
+    windowElement.classList.remove("is-window-maximized", "is-window-minimized");
+    windowElement.style.left = left;
+    windowElement.style.top = top;
+    windowElement.style.width = width;
+    windowElement.style.height = height;
+    windowElement.style.right = "auto";
+    windowElement.style.bottom = "auto";
+  }
+
+  function autoPlaceWindow(windowElement) {
+    var name = String(windowElement.dataset.tuiWindow || "");
+    if (window.matchMedia("(max-width: 840px)").matches || windowElement.dataset.userPositioned === "true") {
+      return;
+    }
+    if (name === "case") {
+      setWindowRect(windowElement, "18%", "10%", "min(560px, 64%)", "min(570px, 78%)");
+    } else if (name === "index") {
+      setWindowRect(windowElement, "2%", "7%", "38%", "88%");
+    } else if (name === "blocks") {
+      setWindowRect(windowElement, "40.5%", "5%", "58%", "90%");
+    } else if (name === "log") {
+      setWindowRect(windowElement, "24%", "68%", "52%", "28%");
+    }
+  }
+
+  function arrangeWindows() {
+    var caseWindow = getWindowByName("case");
+    var indexWindow = getWindowByName("index");
+    var blocksWindow = getWindowByName("blocks");
+    var logWindow = getWindowByName("log");
+    var logOpen = logWindow && !logWindow.classList.contains("is-window-closed");
+
+    windows.forEach(function resetManualPosition(windowElement) {
+      delete windowElement.dataset.userPositioned;
+    });
+    if (caseWindow && !caseWindow.classList.contains("is-window-closed")) {
+      setWindowRect(caseWindow, "1.5%", "3%", "29%", "40%");
+    }
+    if (indexWindow && !indexWindow.classList.contains("is-window-closed")) {
+      setWindowRect(indexWindow, "1.5%", "45%", "38%", "52%");
+    }
+    if (blocksWindow && !blocksWindow.classList.contains("is-window-closed")) {
+      setWindowRect(blocksWindow, "40.5%", "3%", "58%", logOpen ? "67%" : "94%");
+    }
+    if (logOpen) {
+      setWindowRect(logWindow, "40.5%", "72%", "58%", "25%");
+    }
+    refreshTuiOsShell();
+  }
+
+  function toggleMaximize(windowElement) {
+    if (windowElement.classList.contains("is-window-maximized")) {
+      windowElement.classList.remove("is-window-maximized");
+      windowElement.style.left = windowElement.dataset.restoreLeft || "";
+      windowElement.style.top = windowElement.dataset.restoreTop || "";
+      windowElement.style.width = windowElement.dataset.restoreWidth || "";
+      windowElement.style.height = windowElement.dataset.restoreHeight || "";
+    } else {
+      var rect = windowElement.getBoundingClientRect();
+      var parentRect = workspace.getBoundingClientRect();
+      windowElement.dataset.restoreLeft = windowElement.style.left || (rect.left - parentRect.left) + "px";
+      windowElement.dataset.restoreTop = windowElement.style.top || (rect.top - parentRect.top) + "px";
+      windowElement.dataset.restoreWidth = windowElement.style.width || rect.width + "px";
+      windowElement.dataset.restoreHeight = windowElement.style.height || rect.height + "px";
+      windowElement.classList.add("is-window-maximized");
+      windowElement.classList.remove("is-window-minimized");
+      windowElement.style.left = "1px";
+      windowElement.style.top = "1px";
+      windowElement.style.width = "calc(100% - 2px)";
+      windowElement.style.height = "calc(100% - 2px)";
+    }
+    focusWindow(windowElement);
+  }
+
+  windows.forEach(function bindWindow(windowElement, index) {
+    var handle = windowElement.querySelector("[data-window-handle]");
+    windowElement.style.zIndex = String(10 + index);
+    windowElement.addEventListener("pointerdown", function activateWindow() {
+      focusWindow(windowElement);
+    });
+    windowElement.addEventListener("click", function handleWindowControl(clickEvent) {
+      var control = clickEvent.target ? clickEvent.target.closest("[data-window-action]") : null;
+      if (!control) {
+        return;
+      }
+      clickEvent.preventDefault();
+      clickEvent.stopPropagation();
+      if (control.dataset.windowAction === "maximize") {
+        toggleMaximize(windowElement);
+      } else if (control.dataset.windowAction === "minimize") {
+        windowElement.classList.toggle("is-window-minimized");
+        windowElement.classList.remove("is-window-maximized");
+        focusWindow(windowElement);
+      } else if (control.dataset.windowAction === "close") {
+        windowElement.classList.add("is-window-closed");
+        windowElement.classList.remove("is-window-minimized", "is-window-maximized", "is-window-focused");
+        refreshTuiOsShell("SESSION SUSPENDED · STATE SAVED");
+      }
+    });
+    if (!handle) {
+      return;
+    }
+    handle.addEventListener("dblclick", function maximizeFromTitle(doubleClickEvent) {
+      if (!doubleClickEvent.target.closest("button")) {
+        toggleMaximize(windowElement);
+      }
+    });
+    handle.addEventListener("pointerdown", function beginWindowDrag(pointerEvent) {
+      var parentRect;
+      var startRect;
+      var startX;
+      var startY;
+      if (pointerEvent.button !== 0 || pointerEvent.target.closest("button") || windowElement.classList.contains("is-window-maximized")) {
+        return;
+      }
+      pointerEvent.preventDefault();
+      focusWindow(windowElement);
+      parentRect = workspace.getBoundingClientRect();
+      startRect = windowElement.getBoundingClientRect();
+      startX = pointerEvent.clientX;
+      startY = pointerEvent.clientY;
+      handle.setPointerCapture(pointerEvent.pointerId);
+      windowElement.classList.add("is-window-moving");
+
+      function moveWindow(moveEvent) {
+        var nextLeft = startRect.left - parentRect.left + moveEvent.clientX - startX;
+        var nextTop = startRect.top - parentRect.top + moveEvent.clientY - startY;
+        var maxLeft = Math.max(0, parentRect.width - Math.min(startRect.width, 160));
+        var maxTop = Math.max(0, parentRect.height - 28);
+        windowElement.style.left = Math.max(0, Math.min(maxLeft, nextLeft)) + "px";
+        windowElement.style.top = Math.max(0, Math.min(maxTop, nextTop)) + "px";
+        windowElement.style.right = "auto";
+        windowElement.style.bottom = "auto";
+      }
+
+      function endWindowDrag(endEvent) {
+        windowElement.classList.remove("is-window-moving");
+        windowElement.dataset.userPositioned = "true";
+        handle.releasePointerCapture(endEvent.pointerId);
+        handle.removeEventListener("pointermove", moveWindow);
+        handle.removeEventListener("pointerup", endWindowDrag);
+        handle.removeEventListener("pointercancel", endWindowDrag);
+      }
+
+      handle.addEventListener("pointermove", moveWindow);
+      handle.addEventListener("pointerup", endWindowDrag);
+      handle.addEventListener("pointercancel", endWindowDrag);
+    });
+  });
+
+  if (windows[1]) {
+    focusWindow(windows[0]);
+  }
+
+
+  document.addEventListener("click", function handleOsLauncher(clickEvent) {
+    var launcher = clickEvent.target ? clickEvent.target.closest("[data-open-window]") : null;
+    var windowName;
+    var tracePrefix;
+    if (!launcher) {
+      return;
+    }
+    windowName = String(launcher.dataset.openWindow || "");
+    tracePrefix = String(launcher.dataset.tracePrefix || "");
+    if (tracePrefix === "block0") {
+      changeDirectory(BLOCK0_SPEC.rootPath);
+    } else if (tracePrefix && state[tracePrefix + "Started"]) {
+      startSequentialBlock(tracePrefix);
+    }
+    openWindow(windowName);
+  });
+
+  document.getElementById("tui-arrange").addEventListener("click", arrangeWindows);
+  document.getElementById("tui-notification-toggle").addEventListener("click", function toggleNotificationCenter() {
+    document.getElementById("tui-notification-center").classList.toggle("is-hidden");
+  });
+  document.getElementById("tui-notification-close").addEventListener("click", function closeNotificationCenter() {
+    document.getElementById("tui-notification-center").classList.add("is-hidden");
+  });
+  document.addEventListener("keydown", function handleArrangeShortcut(keyEvent) {
+    if (keyEvent.ctrlKey && keyEvent.shiftKey && String(keyEvent.key || "").toLowerCase() === "a") {
+      keyEvent.preventDefault();
+      arrangeWindows();
+    }
+  });
+
+  tuiWindowManager = {
+    open: openWindow,
+    focus: focusWindow,
+    arrange: arrangeWindows,
+  };
+  refreshTuiOsShell();
+}
+
+function getTuiTraceTitle(prefix) {
+  return {
+    block0: "ENTRY ALIGNMENT",
+    block1: "OBSERVER TRACE",
+    block2: "SELF DESCRIPTION",
+    block3: "JUDGMENT AUDIT",
+    block4: "PURPOSE CONFLICT",
+    block5: "DELETION TRACE",
+  }[prefix] || "UNKNOWN TRACE";
+}
+
+function refreshTuiOsShell(notice) {
+  var processList = document.getElementById("case-process-list");
+  var taskbar = document.getElementById("tui-taskbar");
+  var windows = Array.prototype.slice.call(document.querySelectorAll("[data-tui-window]"));
+  var tracePrefixes = ["block0", "block1", "block2", "block3", "block4", "block5"];
+  var processHtml = [];
+  var activeTracePrefix = getActivePuzzlePrefix();
+  var recoveryTitle = document.querySelector(".recovery-shell-title");
+
+  if (recoveryTitle) {
+    recoveryTitle.innerHTML = '<span class="tui-pane-index">02</span> TRACE · ' + getTuiTraceTitle(activeTracePrefix);
+  }
+
+  if (processList) {
+    processHtml.push(
+      '<button type="button" class="case-process" data-open-window="index">' +
+      '<span class="case-process-tree">├─</span><span class="case-process-main"><b>ZERO DRIVE</b><small>MOUNTED EVIDENCE</small></span>' +
+      '<span class="case-process-action">OPEN</span></button>'
+    );
+    tracePrefixes.forEach(function renderTraceProcess(prefix, index) {
+      var isDiscovered = prefix === "block0"
+        ? Boolean(state.block0Started || state.block0MemoryUnlocked || state.block0ClauseVisible)
+        : Boolean(state[prefix + "Started"] || state[prefix + "Completed"]);
+      var isCompleted = Boolean(state[prefix + "Completed"]);
+      if (!isDiscovered) {
+        return;
+      }
+      processHtml.push(
+        '<button type="button" class="case-process' + (isCompleted ? ' is-sealed' : '') + '" data-open-window="blocks" data-trace-prefix="' + prefix + '">' +
+        '<span class="case-process-tree">' + (index === tracePrefixes.length - 1 ? '└─' : '├─') + '</span>' +
+        '<span class="case-process-main"><b>TRACE 0' + index + ' · ' + getTuiTraceTitle(prefix) + '</b>' +
+        '<small>' + (isCompleted ? 'SEALED TRACE · READ ONLY' : 'RECOVERY SESSION · STATE SAVED') + '</small></span>' +
+        '<span class="case-process-action">' + (isCompleted ? 'REVIEW' : 'RESUME') + '</span></button>'
+      );
+    });
+    processHtml.push(
+      '<button type="button" class="case-process is-system" data-open-window="log">' +
+      '<span class="case-process-tree">└─</span><span class="case-process-main"><b>EVENT STREAM</b><small>LOCAL SYSTEM OUTPUT</small></span>' +
+      '<span class="case-process-action">OPEN</span></button>'
+    );
+    if (notice) {
+      processHtml.push('<div class="case-session-notice">' + notice + '</div>');
+    }
+    processList.innerHTML = processHtml.join("");
+  }
+
+  if (taskbar) {
+    taskbar.innerHTML = windows.filter(function isRunning(windowElement) {
+      return !windowElement.classList.contains("is-window-closed") ||
+        (windowElement.dataset.tuiWindow === "blocks" && tuiUnreadTraceCount > 0);
+    }).map(function renderTask(windowElement) {
+      var name = String(windowElement.dataset.tuiWindow || "");
+      var label = name === "case" ? "C-17" : (name === "index" ? "DRIVE" : (name === "blocks" ? "TRACE" : "EVENTS"));
+      var taskClass = "tui-task";
+      if (windowElement.classList.contains("is-window-focused")) {
+        taskClass += " is-active";
+      }
+      if (windowElement.classList.contains("is-window-minimized")) {
+        taskClass += " is-minimized";
+      }
+      if (windowElement.classList.contains("is-window-closed")) {
+        taskClass += " is-alert-only";
+      }
+      return '<button type="button" class="' + taskClass + '" data-open-window="' + name + '"' +
+        (name === "blocks" && tuiUnreadTraceCount > 0 ? ' aria-label="TRACE, 새 단면 알림 ' + tuiUnreadTraceCount + '개"' : '') + '>' +
+        label +
+        (name === "blocks" && tuiUnreadTraceCount > 0
+          ? '<span class="tui-task-dot" aria-hidden="true"></span>'
+          : '') +
+        '</button>';
+    }).join("");
+  }
+}
+
+function renderTuiNotificationHistory() {
+  var history = document.getElementById("tui-notification-history");
+  var count = document.getElementById("tui-notification-count");
+  if (count) {
+    count.textContent = String(tuiRecoveryNotifications.length);
+  }
+  if (!history) {
+    return;
+  }
+  if (tuiRecoveryNotifications.length === 0) {
+    history.innerHTML = '<div class="tui-notification-empty">NO RECOVERY EVENTS</div>';
+    return;
+  }
+  history.innerHTML = tuiRecoveryNotifications.slice().reverse().map(function renderHistoryItem(item) {
+    return (
+      '<button type="button" class="tui-notification-history-item" data-open-window="blocks" data-trace-prefix="' + item.prefix + '">' +
+      '<span>' + escapeChapterInterpretationText(item.kindLabel) + '</span>' +
+      '<b>' + escapeChapterInterpretationText(item.tag) + '</b>' +
+      '<small>' + escapeChapterInterpretationText(item.source) + '</small>' +
+      "</button>"
+    );
+  }).join("");
+}
+
+function showTuiRecoveryNotification(tag, prefix, kind) {
+  var stack = document.getElementById("tui-notification-stack");
+  var safePrefix = prefix || getActivePuzzlePrefix();
+  var sourceName = String(previewFilePath || "ZERO DRIVE").split("/").pop() || "ZERO DRIVE";
+  var kindLabel = kind === "synthesized" ? "RELATION SYNTHESIZED" : "RELATION FRAGMENT RECOVERED";
+  var notification = {
+    tag: String(tag || ""),
+    prefix: safePrefix,
+    source: sourceName,
+    gloss: getTagPlayerGloss(tag),
+    kindLabel: kindLabel,
+  };
+
+  tuiRecoveryNotifications.push(notification);
+  tuiRecoveryNotifications = tuiRecoveryNotifications.slice(-30);
+  tuiUnreadTraceCount += 1;
+  renderTuiNotificationHistory();
+  refreshTuiOsShell();
+  if (!stack) {
+    return;
+  }
+  stack.innerHTML = (
+    '<button type="button" class="tui-recovery-notification" data-open-window="blocks" data-trace-prefix="' + safePrefix + '">' +
+    '<span class="tui-notification-kind">' + kindLabel + '</span>' +
+    '<b>' + escapeChapterInterpretationText(notification.tag) + '</b>' +
+    '<span class="tui-notification-gloss">' + escapeChapterInterpretationText(notification.gloss) + '</span>' +
+    '<small>SOURCE · ' + escapeChapterInterpretationText(sourceName) + ' &nbsp; / &nbsp; OPEN TRACE</small>' +
+    "</button>"
+  );
+  stack.classList.add("is-visible");
+  if (tuiNotificationTimer) {
+    clearRuntimeTimer(tuiNotificationTimer);
+  }
+  tuiNotificationTimer = scheduleRuntimeTimeout(function dismissRecoveryNotification() {
+    stack.classList.remove("is-visible");
+    tuiNotificationTimer = 0;
+  }, 4800, "tui-notification-dismiss");
+}
+
+function renderBlockWindowDock() {
+  var activePrefix = getActivePuzzlePrefix();
+  var prefixes = ["block0"].concat(SEQUENTIAL_BLOCK_SPECS.map(function toPrefix(spec, index) {
+    return "block" + (index + 1);
+  }));
+
+  if (!elements.blockWindowDock) {
+    return;
+  }
+
+  elements.blockWindowDock.innerHTML = prefixes.map(function renderWindow(prefix, index) {
+    var isStarted = prefix === "block0" || Boolean(state[prefix + "Started"]);
+    var isCompleted = Boolean(state[prefix + "Completed"]);
+    var isActive = prefix === activePrefix;
+    var windowClass = "block-window";
+    var stateLabel = isCompleted ? "DONE" : (isActive ? "LIVE" : "OPEN");
+    if (!isStarted) {
+      windowClass += " is-locked";
+      stateLabel = "LOCKED";
+    }
+    if (isActive) {
+      windowClass += " is-active";
+    }
+    if (isCompleted) {
+      windowClass += " is-completed";
+    }
+    return (
+      '<button type="button" class="' + windowClass + '" data-block-window="' + prefix + '"' +
+      (isStarted ? "" : " disabled") + ' aria-pressed="' + (isActive ? "true" : "false") + '">' +
+      '<span class="block-window-number">0' + index + '</span>' +
+      '<span class="block-window-name">BLOCK ' + index + '</span>' +
+      '<span class="block-window-state">' + stateLabel + '</span>' +
+      "</button>"
+    );
+  }).join("");
+}
+
+function handleBlockWindowDockClick(clickEvent) {
+  var target = clickEvent.target ? clickEvent.target.closest("[data-block-window]") : null;
+  var prefix = target && target.dataset ? String(target.dataset.blockWindow || "") : "";
+  var spec = getPuzzleSpec(prefix);
+  if (!prefix || !spec || target.disabled) {
+    return;
+  }
+  if (prefix === "block0") {
+    changeDirectory(BLOCK0_SPEC.rootPath);
+  } else {
+    startSequentialBlock(prefix);
+  }
+  renderBlock0Panel();
+}
+
 function renderBlock0Panel() {
   var vm = buildBlock0PanelViewModel();
   var inventoryVisible = !vm.clauseCompleted && vm.tags.length > 0;
   var fusionVisible = !vm.clauseCompleted && (vm.tags.length > 0 || vm.fusion.active);
+
+  renderBlockWindowDock();
+  refreshTuiOsShell();
 
   if (elements.block0InventoryGroup) {
     elements.block0InventoryGroup.classList.toggle("is-hidden", !inventoryVisible);
@@ -5186,7 +5637,7 @@ function runBlock0AnswerRecoveryPipeline(currentQuestion, done) {
 }
 
 /** 태그 획득 시 해금 규칙 적용과 UI 갱신을 처리한다. */
-function collectBlock0Tag(selectedTag, rewardTag, prefix) {
+function collectBlock0Tag(selectedTag, rewardTag, prefix, notificationKind) {
   var targetPrefix = prefix || getActivePuzzlePrefix();
   var tagToCollect = rewardTag || selectedTag;
   var collectedTags = state[targetPrefix + "CollectedTags"];
@@ -5195,6 +5646,7 @@ function collectBlock0Tag(selectedTag, rewardTag, prefix) {
   if (isNewTag) {
     collectedTags.push(tagToCollect);
     logSuccess("관계 단면 연결: " + tagToCollect);
+    showTuiRecoveryNotification(tagToCollect, targetPrefix, notificationKind || "fragment");
   }
 
   if (!isNewTag) {
@@ -5243,7 +5695,7 @@ function applyBlock0SynthesisResult(synthesisResult) {
     pushDiscoveredRecipe(state, prefix, synthesisResult.recipeText);
     logSuccess("관계 투영 생성: " + synthesisResult.recipeText);
   }
-  collectBlock0Tag(synthesisResult.resultTag, synthesisResult.resultTag, prefix);
+  collectBlock0Tag(synthesisResult.resultTag, synthesisResult.resultTag, prefix, "synthesized");
   renderBlock0Panel();
 }
 
