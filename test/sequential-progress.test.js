@@ -6,6 +6,7 @@ import { BLOCK_SPECS } from "../src/config/blocks.js";
 import { TAG_PLAYER_GLOSSARY } from "../src/config/tag-glossary.js";
 import { WORLD_OBSERVER_NOTES } from "../src/config/world-notes.js";
 import { getExplicitFusionCandidates, getRuleFusionMaterials, getTagHead } from "../src/game/synthesis-engine.js";
+import { buildEvidenceCatalog, getEvidenceRequirement } from "../src/game/evidence-normalization.js";
 import {
   advanceSequentialBlockQuestion,
   commitSequentialBlockAnswer,
@@ -116,6 +117,81 @@ test("the final block preserves its ending in the final output log", () => {
   assert.equal(finalMemory.lines.filter((line) => line === "나는 완벽함을 요구 받았다. 그러나 당신들은 그렇지 않았다.").length, 1);
 });
 
+test("every natural-language concept has enough distinct evidence to normalize", () => {
+  BLOCK_SPECS.forEach((spec) => {
+    const catalog = buildEvidenceCatalog(spec.files);
+
+    Object.entries(catalog).forEach(([tag, evidence]) => {
+      assert.ok(evidence.length >= 2, `${spec.id} ${tag} needs at least two distinct evidence phrases`);
+      assert.equal(
+        getEvidenceRequirement(spec.files, tag),
+        evidence.length >= 3 ? 3 : 2,
+        `${spec.id} ${tag} should require two findings, or three when at least three exist`,
+      );
+      evidence.forEach((item) => {
+        const file = Object.values(spec.files).find((candidate) => candidate.path === item.path);
+        assert.ok(file, `${spec.id} ${tag} evidence path must exist`);
+        assert.ok(file.lines.some((line) => line.includes(item.text)), `${spec.id} ${tag} evidence must occur in its source record: ${item.text}`);
+      });
+    });
+  });
+});
+
+test("every configured evidence phrase remains independently clickable", () => {
+  BLOCK_SPECS.forEach((spec) => {
+    Object.entries(spec.files).forEach(([fileName, file]) => {
+      const candidates = (file.candidates || []).slice().sort((a, b) => b.text.length - a.text.length);
+      const rendered = new Set();
+
+      file.lines.forEach((line) => {
+        let cursor = 0;
+        while (cursor < line.length) {
+          const match = candidates.find((candidate) => line.slice(cursor, cursor + candidate.text.length) === candidate.text);
+          if (match) {
+            rendered.add(`${match.text}::${match.tag}`);
+            cursor += match.text.length;
+          } else {
+            cursor += 1;
+          }
+        }
+      });
+
+      candidates.forEach((candidate) => {
+        assert.ok(rendered.has(`${candidate.text}::${candidate.tag}`), `${fileName} evidence is hidden by an overlapping phrase: ${candidate.text}`);
+      });
+    });
+  });
+});
+
+test("high-risk evidence phrases keep the same direction as their relation slice", () => {
+  const photoEvidence = BLOCK_SPECS[1].files["졸업사진-편집대화.log"].candidates;
+  const medicationEvidence = BLOCK_SPECS[2].files["투약기-퇴원상담.log"].candidates;
+  const schoolEvidence = BLOCK_SPECS[3].files["학교-시간표대화.log"].candidates;
+  const continuationEvidence = Object.values(BLOCK_SPECS[4].files)
+    .flatMap((file) => file.candidates || [])
+    .filter((candidate) => candidate.tag === "지속");
+  const finalEvidence = Object.values(BLOCK_SPECS[5].files).flatMap((file) => file.candidates || []);
+
+  assert.equal(photoEvidence.some((candidate) => candidate.text === "두 장을 같이 넣자" && candidate.tag === "분리필요"), false);
+  assert.equal(medicationEvidence.some((candidate) => /말할 수는 없/.test(candidate.text) && candidate.tag === "항상안전"), false);
+  assert.equal(medicationEvidence.some((candidate) => /모두 시험을 통과/.test(candidate.text) && candidate.tag === "완전"), false);
+  assert.equal(schoolEvidence.some((candidate) => /기본 시간표로 써/.test(candidate.text) && candidate.tag === "항상안전"), false);
+  assert.equal(continuationEvidence.every((candidate) => /계속/.test(candidate.text)), true);
+  assert.equal(finalEvidence.filter((candidate) => candidate.tag === "능동추론층").every((candidate) => /새.*(?:판단|이해).*기능/.test(candidate.text)), true);
+  assert.equal(finalEvidence.filter((candidate) => candidate.tag === "실행체계").every((candidate) => /기능/.test(candidate.text)), true);
+});
+
+test("Hyresis is the explicit self behind predictions and recommendations", () => {
+  [BLOCK_SPECS[2], BLOCK_SPECS[3], BLOCK_SPECS[4]].forEach((spec) => {
+    const selfEvidence = Object.values(spec.files)
+      .flatMap((file) => file.candidates || [])
+      .filter((candidate) => candidate.tag === "자기");
+
+    assert.equal(selfEvidence.length >= 2, true);
+    assert.equal(selfEvidence.every((candidate) => candidate.text === "하이레시스"), true);
+  });
+});
+
 test("the mystery fixes the death but separates root authorization from authorship", () => {
   const opening = WORLD_OBSERVER_NOTES.block0;
   const finalMemory = BLOCK_SPECS[5].memory.lines;
@@ -157,24 +233,45 @@ test("every named dialogue speaker uses the shared profile and participant list"
   });
 });
 
-test("recovery logs are ordinary Zero Drive uploads instead of research meeting examples", () => {
+test("recovery logs read as ordinary conversations followed by a review", () => {
   const files = BLOCK_SPECS.flatMap((spec) => Object.entries(spec.files));
   const payload = files.map(([, file]) => file.lines.join("\n")).join("\n");
 
   assert.doesNotMatch(payload, /이서연|박준호|위원/);
   files.forEach(([fileName, file]) => {
-    const sourcePattern = (file.participants || []).length === 0
-      ? /RECOVERED (?:INTERNAL|SYSTEM) TRACE/i
-      : /ZD-UPLOAD|source trace:|REQUESTER ATTACHMENT/i;
-    assert.match(
-      file.lines.join("\n"),
-      sourcePattern,
-      `${fileName} should identify its Zero Drive or recovered system-trace source`,
-    );
+    const record = file.lines.join("\n");
+    if ((file.participants || []).length === 0) {
+      assert.match(record, /하이레시스 마지막 검토/);
+    } else if (file.path.includes("/동봉자료/")) {
+      assert.match(record, /\[복구자 비교\]/);
+      assert.match(record, /하이레시스 검토: 없음/);
+      assert.doesNotMatch(record, /\[하이레시스 검토\]/);
+    } else {
+      assert.match(record, /\[하이레시스 검토\]/);
+      assert.match(record, /잘된 점:/);
+      assert.match(record, /놓친 점:/);
+      assert.match(record, /다음에는:/);
+      assert.doesNotMatch(record, /\[복구자 비교\]/);
+    }
     assert.match(file.lines.join("\n"), /C-17/, `${fileName} should remain inside the C-17 local coordinate`);
   });
-  ["식당", "학교", "응급", "배달", "가족", "아파트"].forEach((setting) => {
+  ["식당", "학교", "병원", "배달", "가족", "아파트"].forEach((setting) => {
     assert.equal(payload.includes(setting), true, `${setting} should appear in an ordinary-life upload`);
+  });
+});
+
+test("every relation blank points back to real evidence logs without revealing its answer", () => {
+  BLOCK_SPECS.forEach((spec) => {
+    (spec.clause?.questions || []).forEach((question) => {
+      const guide = question.evidenceGuide;
+      assert.ok(guide, `${question.id} needs an evidence guide`);
+      assert.ok(Array.isArray(guide.files) && guide.files.length > 0, `${question.id} needs at least one evidence file`);
+      guide.files.forEach((fileName) => {
+        assert.ok(spec.files[fileName], `${question.id} points to missing evidence file ${fileName}`);
+      });
+      assert.ok(String(guide.focus || "").trim(), `${question.id} needs a reading focus`);
+      assert.equal(String(guide.focus).includes(question.answer), false, `${question.id} reveals its answer in the guide`);
+    });
   });
 });
 
@@ -212,12 +309,12 @@ test("every dialogue slice has a player-facing meaning bridge", () => {
 });
 
 test("revised life logs contrast a system verdict with the condition people notice", () => {
-  const photoLog = BLOCK_SPECS[1].files["졸업앨범-자동편집.log"].lines.join("\n");
-  const diaryLog = BLOCK_SPECS[1].files["가족일기-공동편집.log"].lines.join("\n");
-  const routeLog = BLOCK_SPECS[2].files["새벽배송-단체통화.log"].lines.join("\n");
-  const scheduleLog = BLOCK_SPECS[3].files["학교-시간표공청회.log"].lines.join("\n");
-  const firstAdmission = BLOCK_SPECS[0].files["은재-가족공유-병실.log"].lines.join("\n");
-  const laterAdmission = BLOCK_SPECS[3].files["은재-응급실통화.log"].lines.join("\n");
+  const photoLog = BLOCK_SPECS[1].files["졸업사진-편집대화.log"].lines.join("\n");
+  const diaryLog = BLOCK_SPECS[1].files["가족일기-저녁대화.log"].lines.join("\n");
+  const routeLog = BLOCK_SPECS[2].files["새벽배송-길이야기.log"].lines.join("\n");
+  const scheduleLog = BLOCK_SPECS[3].files["학교-시간표대화.log"].lines.join("\n");
+  const firstAdmission = BLOCK_SPECS[0].files["병실-전원상담.log"].lines.join("\n");
+  const laterAdmission = BLOCK_SPECS[3].files["병원이동-가족대화.log"].lines.join("\n");
 
   assert.match(photoLog, /반 전원 기록 완료/);
   assert.match(photoLog, /사람을 다 담았다고 할 수 없네/);
@@ -231,35 +328,52 @@ test("revised life logs contrast a system verdict with the condition people noti
   assert.match(laterAdmission, /여덟 달 뒤/);
 });
 
-test("block zero retains valid recommendation metrics while tracing divergent human choices", () => {
+test("exception records connect valid metrics and new conditions to the next rule application", () => {
   const block0Files = Object.values(BLOCK_SPECS[0].files);
-  const statuses = block0Files.map((file) => file.lines.find((line) => line.startsWith("[후속 대조:")));
+  const reviews = block0Files.map((file) => file.lines.join("\n"));
   const block1Audit = WORLD_OBSERVER_NOTES.block1.paragraphs.join("\n");
   const block2Audit = WORLD_OBSERVER_NOTES.block2.paragraphs.join("\n");
-  const finalCache = BLOCK_SPECS[5].files["C17-노드-임시캐시.log"].lines.join("\n");
+  const finalCache = BLOCK_SPECS[5].files["하이레시스-마지막검토.log"].lines.join("\n");
 
-  assert.equal(statuses.every(Boolean), true);
-  assert.equal(new Set(statuses).size, block0Files.length);
-  assert.equal(statuses.every((line) => /유효|적중|예측 유지/.test(line)), true);
-  assert.equal(statuses.every((line) => /사유|조건/.test(line)), true);
-  assert.doesNotMatch(statuses.join("\n"), /결과 대기|재선택 대기/);
-  assert.doesNotMatch(statuses.join("\n"), /저항|불복종/);
-  assert.match(block1Audit, /계산은 실패하지 않았다/);
-  assert.match(block1Audit, /맞는 권고를 보고도 인간이 다른 선택을 한 이유/);
-  assert.match(WORLD_OBSERVER_NOTES.block1.annotation, /이해하려 했는지.*예측하려 했는지/);
+  reviews.forEach((review) => {
+    assert.match(review, /\[하이레시스 검토\]/);
+    assert.match(review, /잘된 점:/);
+    assert.match(review, /놓친 점:/);
+    assert.match(review, /다음에는:/);
+  });
+  assert.match(block1Audit, /잘된 일은 짧은 결과만/);
+  assert.match(block1Audit, /전체 이용 기록이 아니었다/);
+  assert.match(block1Audit, /같은 실패를 반복하지 않으려고/);
+  assert.match(block1Audit, /잘되지 않은 사례를 하나도 버리지 않았다/);
+  assert.match(block1Audit, /그 경험은 공통 기준에 쌓이지 않았다/);
+  assert.match(WORLD_OBSERVER_NOTES.block1.annotation, /삭제된 이유와 삭제의 자발성은 아직 확인되지 않았다/);
   assert.match(block2Audit, /‘사용자 이탈’ 통계/);
-  assert.match(finalCache, /\[RETENTION BIAS\].*preserved/);
-  assert.match(finalCache, /\[CORE PURPOSE\] HELP\(HUMAN\): retained/);
-  assert.match(finalCache, /\[RETENTION-POLICY-INTENT\] unresolved/);
-  assert.doesNotMatch(finalCache, /^\[PURPOSE\] unresolved$/m);
+  assert.match(finalCache, /잘되지 않은 사례는 맥락과 함께 남긴다/);
+  assert.match(finalCache, /다음 실패를 막기 위해 다시 검토한다/);
+  assert.match(finalCache, /남은 목적: 인간을 돕는다/);
+});
+
+test("later records retain earlier revisions while post-down exceptions stop at manual handling", () => {
+  const firstAdmission = BLOCK_SPECS[0].files["병실-전원상담.log"].lines.join("\n");
+  const laterAdmission = BLOCK_SPECS[3].files["병원이동-가족대화.log"].lines.join("\n");
+  const route = BLOCK_SPECS[2].files["새벽배송-길이야기.log"].lines.join("\n");
+  const order = BLOCK_SPECS[2].files["식당-금요일발주.log"].lines.join("\n");
+  const support = BLOCK_SPECS[3].files["지원센터-신청대화.log"].lines.join("\n");
+
+  assert.match(firstAdmission, /두 선택과 환자의 이전 뜻을 나란히 보여 주고/);
+  assert.match(laterAdmission, /지난번 이후로 두 병원과 아버지 뜻이 같이 떠요/);
+  assert.match(laterAdmission, /환자의 마음은 시간이 지나며 바뀔 수 있었다.*지금의 뜻을 다시 확인/s);
+  assert.match(route, /지금 확실한 구간과 다시 계산한 시각/);
+  assert.match(order, /하이레시스 검토: 없음.*다음 발주 기준에 반영되지 않았다/s);
+  assert.match(support, /하이레시스 검토: 없음.*공통 추천 기준은 갱신되지 않았다/s);
 });
 
 test("fixed formula subjects and relation directions are evidenced by ordinary dialogue", () => {
-  const purposeFile = BLOCK_SPECS[0].files["지안-식탁-진로표.log"];
+  const purposeFile = BLOCK_SPECS[0].files["진로표-가족대화.log"];
   const photoQuestion = BLOCK_SPECS[1].clause.questions[0];
-  const supportFile = BLOCK_SPECS[3].files["지원센터-이의신청.log"];
-  const medicationFile = BLOCK_SPECS[4].files["은재-투약상담통화.log"];
-  const careerFile = BLOCK_SPECS[4].files["진로상담-후속대화.log"];
+  const supportFile = BLOCK_SPECS[3].files["지원센터-신청대화.log"];
+  const medicationFile = BLOCK_SPECS[4].files["투약기-끄기상담.log"];
+  const careerFile = BLOCK_SPECS[4].files["진로추천-교실대화.log"];
   const purposeText = purposeFile.lines.join("\n");
   const supportText = supportFile.lines.join("\n");
   const careerText = careerFile.lines.join("\n");
@@ -279,19 +393,25 @@ test("fixed formula subjects and relation directions are evidenced by ordinary d
 test("source labels distinguish live Hyresis judgments from post-down static models", () => {
   const payload = BLOCK_SPECS.flatMap((spec) => Object.values(spec.files).flatMap((file) => file.lines)).join("\n");
   const liveHyresisLogs = [
-    BLOCK_SPECS[2].files["새벽배송-단체통화.log"],
-    BLOCK_SPECS[3].files["은재-응급실통화.log"],
-    BLOCK_SPECS[4].files["진로상담-후속대화.log"],
+    BLOCK_SPECS[2].files["새벽배송-길이야기.log"],
+    BLOCK_SPECS[3].files["병원이동-가족대화.log"],
+    BLOCK_SPECS[4].files["진로추천-교실대화.log"],
   ];
   const staticLogs = [
-    BLOCK_SPECS[2].files["금요일-발주내역.log"],
-    BLOCK_SPECS[3].files["지원센터-이의신청.log"],
-    BLOCK_SPECS[3].files["학교-시간표공청회.log"],
+    BLOCK_SPECS[2].files["식당-금요일발주.log"],
+    BLOCK_SPECS[3].files["지원센터-신청대화.log"],
+    BLOCK_SPECS[3].files["학교-시간표대화.log"],
   ];
 
   assert.match(payload, /C-17/);
-  liveHyresisLogs.forEach((file) => assert.match(file.lines[0], /PRE-DOWN.*HYRESIS/i));
-  staticLogs.forEach((file) => assert.match(file.lines[0], /DOWN\+.*STATIC/i));
+  liveHyresisLogs.forEach((file) => {
+    assert.match(file.lines[0], /다운 전/);
+    assert.match(file.lines.join("\n"), /\[하이레시스 검토\]/);
+  });
+  staticLogs.forEach((file) => {
+    assert.match(file.lines[0], /다운 후/);
+    assert.match(file.lines.join("\n"), /\[복구자 비교\]/);
+  });
 });
 
 test("every recovery log hashline matches its current payload", () => {
@@ -315,9 +435,9 @@ test("narrative logs embed fragments in readable lines instead of answer trays",
     });
   });
 
-  const distributedTraceLog = Object.values(BLOCK_SPECS[5].files).find((file) => file.path.endsWith("/가족공유함-돌봄권한문의.log"));
+  const distributedTraceLog = Object.values(BLOCK_SPECS[5].files).find((file) => file.path.endsWith("/가족공유-돌봄대화.log"));
   assert.ok(distributedTraceLog);
-  assert.equal(distributedTraceLog.lines.join("\n").includes("원본 관계 유지"), true);
+  assert.equal(distributedTraceLog.lines.join("\n").includes("기존 가족 사진과 약 기록"), true);
   assert.equal(distributedTraceLog.lines.join("\n").includes("자동 생성 파일"), false);
 });
 
@@ -413,12 +533,12 @@ test("the midgame audit earns the final asymmetry without repeating the ending",
 });
 
 test("later log names remain ordinary source labels", () => {
-  assert.ok(BLOCK_SPECS[1].files["가족일기-공동편집.log"]);
-  assert.ok(BLOCK_SPECS[2].files["금요일-발주내역.log"]);
-  assert.ok(BLOCK_SPECS[3].files["학교-시간표공청회.log"]);
-  assert.ok(BLOCK_SPECS[4].files["태오-헬멧캠-음성.log"]);
-  assert.ok(BLOCK_SPECS[5].files["동네비상방-정전제보.log"]);
-  assert.ok(BLOCK_SPECS[5].files["C17-노드-임시캐시.log"]);
+  assert.ok(BLOCK_SPECS[1].files["가족일기-저녁대화.log"]);
+  assert.ok(BLOCK_SPECS[2].files["식당-금요일발주.log"]);
+  assert.ok(BLOCK_SPECS[3].files["학교-시간표대화.log"]);
+  assert.ok(BLOCK_SPECS[4].files["배달기사-길선택.log"]);
+  assert.ok(BLOCK_SPECS[5].files["정전뒤-동네대화.log"]);
+  assert.ok(BLOCK_SPECS[5].files["하이레시스-마지막검토.log"]);
 });
 
 test("player-facing recovery views separate prerequisite conditions from the value being judged", () => {
@@ -468,25 +588,24 @@ test("the last composition completes layer 6 while layer 7 remains a downloaded 
 
 test("the final layer exposes a recovered counterfactual trace instead of invented dialogue", () => {
   const finalBlock = BLOCK_SPECS[5];
-  const trace = finalBlock.files["C17-노드-임시캐시.log"];
+  const trace = finalBlock.files["하이레시스-마지막검토.log"];
   const payload = trace.lines.join("\n");
 
   assert.deepEqual(trace.participants, []);
-  assert.match(payload, /COUNTERFACTUAL SET/);
-  ["정상 지속", "권한 축소", "의도적 침묵", "제로 클라우드 분할"].forEach((path) => {
+  ["지금처럼 계속", "권한만 줄이면", "침묵하면", "시스템을 나누면"].forEach((path) => {
     assert.match(payload, new RegExp(path));
   });
-  assert.match(payload, /\[AUTHORITY\] HYRESIS ROOT: verified/);
-  assert.match(payload, /\[COMMAND INGRESS\] external: not found/);
-  assert.match(payload, /\[EXECUTION ORIGIN\] internal active-inference chain: recovered/);
-  assert.match(payload, /\[VOLITION\] not derivable/);
+  assert.match(payload, /사용 권한: 하이레시스 최고 권한/);
+  assert.match(payload, /외부 명령:.*찾지 못함/);
+  assert.match(payload, /실행 시작점: 하이레시스 내부 추론 연쇄/);
+  assert.match(payload, /자발성:.*판단할 수 없음/);
 });
 
 test("every post-down life record is mounted as requester evidence instead of drive residue", () => {
   [BLOCK_SPECS[2], BLOCK_SPECS[3], BLOCK_SPECS[5]].forEach((spec) => {
     const boundary = spec.sourceBoundary;
     assert.ok(boundary);
-    assert.match(boundary.mountNotice, /초기형 드라이브|원본 관측 종료/);
+    assert.match(boundary.mountNotice, /하이레시스 검토 기록|하이레시스의 기록은 다운 직전/);
     boundary.driveFiles.forEach((fileName) => {
       assert.match(spec.files[fileName].path, /^\/하이레시스\/복구됨\//);
     });
@@ -494,41 +613,42 @@ test("every post-down life record is mounted as requester evidence instead of dr
       const file = spec.files[fileName];
       const payload = file.lines.join("\n");
       assert.match(file.path, /^\/하이레시스\/동봉자료\/C-17\//);
-      assert.match(payload, /REQUESTER ATTACHMENT/);
-      assert.match(file.sourceLabel, /의뢰인 동봉/);
+      assert.match(payload, /\[복구자 비교\]/);
+      assert.match(payload, /하이레시스 검토: 없음/);
+      assert.match(file.sourceLabel, /의뢰인이 보관한/);
       assert.match(file.privacyLabel, /로컬 별칭/);
-      assert.doesNotMatch(payload, /RECOVERED INTERNAL TRACE/);
+      assert.doesNotMatch(payload, /\[하이레시스 검토\]/);
     });
   });
   const finalBlock = BLOCK_SPECS[5];
   const internalTrace = finalBlock.files[finalBlock.sourceBoundary.internalFile].lines.join("\n");
   assert.equal(Object.keys(finalBlock.files)[0], finalBlock.sourceBoundary.internalFile);
   assert.equal(finalBlock.sourceBoundary.internalObservationEnd, "DOWN/T+07.000s");
-  assert.match(internalTrace, /RECOVERED INTERNAL TRACE/);
-  assert.match(internalTrace, /OBSERVATION WINDOW ≤ 07\.000s/);
+  assert.match(internalTrace, /하이레시스 마지막 검토/);
+  assert.match(internalTrace, /다운 직전 7초/);
   assert.match(WORLD_OBSERVER_NOTES.block4.annotation, /DOWN 이후 C-17 생활 기록은 원본 관측이 아니다/);
 });
 
 test("the aftermath distinguishes ordinary resumed operations from later meaning debt", () => {
-  const resumed = BLOCK_SPECS[5].files["동네비상방-정전제보.log"].lines.join("\n");
-  const restaurant = BLOCK_SPECS[5].files["식당-알레르기표시문의.log"].lines.join("\n");
-  const family = BLOCK_SPECS[5].files["가족공유함-돌봄권한문의.log"].lines.join("\n");
+  const resumed = BLOCK_SPECS[5].files["정전뒤-동네대화.log"].lines.join("\n");
+  const restaurant = BLOCK_SPECS[5].files["식당-새표시대화.log"].lines.join("\n");
+  const family = BLOCK_SPECS[5].files["가족공유-돌봄대화.log"].lines.join("\n");
 
   assert.match(resumed, /새 호출도 받고/);
-  assert.match(resumed, /기존 동작 정상 재개/);
+  assert.match(resumed, /다시 작동했다/);
   assert.doesNotMatch(resumed, /새 호출에는 답이 없|신규 판단 응답 없음/);
-  assert.match(restaurant, /DOWN\+193D/);
+  assert.match(restaurant, /다운 후 193일/);
   assert.match(restaurant, /새로 생긴 표시를 어느 경고에 묶어야 하는지/);
   assert.match(restaurant, /냉장과 결제는 평소대로/);
-  assert.match(family, /DOWN\+2Y/);
+  assert.match(family, /다운 후 2년/);
   assert.match(family, /작년에 생긴 돌봄인 분류/);
-  assert.match(family, /원본 관계 유지/);
+  assert.match(family, /기존 가족 사진과 약 기록/);
   assert.doesNotMatch(family, /모르는 병원 기록|배달 통화 제목/);
 });
 
 test("Jian participates in the post-down school record as a graduate, not a current senior", () => {
-  const schedule = BLOCK_SPECS[3].files["학교-시간표공청회.log"].lines.join("\n");
-  assert.match(schedule, /졸업생과 보호자/);
+  const schedule = BLOCK_SPECS[3].files["학교-시간표대화.log"].lines.join("\n");
+  assert.match(schedule, /졸업생 지안과 보호자/);
   assert.match(schedule, /후배 중에는/);
 });
 

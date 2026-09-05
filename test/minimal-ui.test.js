@@ -42,6 +42,8 @@ test("minimal UI retains every primary interaction", () => {
     "investigation-list",
     "investigation-content",
     "block0-action-button",
+    "block0-classifier",
+    "block0-classifier-choices",
     "block0-tag-inventory",
     "block0-fusion-dock",
     "terminal-log-toggle",
@@ -51,18 +53,44 @@ test("minimal UI retains every primary interaction", () => {
   });
 });
 
+test("the recovery shell is one fixed workspace instead of movable windows", () => {
+  assert.doesNotMatch(html, /data-tui-window|data-window-action/);
+  assert.doesNotMatch(html, /id=["']tui-arrange["']|id=["']tui-taskbar["']/);
+  assert.match(html, /class="stage-workspace"/);
+  assert.match(html, /<aside class="investigation-panel"/);
+  assert.match(html, /<section class="recovery-shell"/);
+  assert.match(styles, /Unified Recovery Workspace/);
+});
+
 test("inventory pieces use drag as the primary placement interaction", () => {
-  assert.match(app, /chip\.draggable = true/);
+  assert.match(app, /chip\.draggable = !tagView\.isPending/);
+  assert.match(app, /chip\.disabled = Boolean\(tagView\.isPending\)/);
+  assert.match(app, /vm\.normalizedTagCount > 0 \|\| vm\.fusion\.active/);
+  assert.match(app, /pendingEvidenceConceptCount/);
   assert.match(app, /addEventListener\("dragstart", handleBlock0InventoryDragStart\)/);
   assert.match(app, /addEventListener\("drop", handleBlock0FusionDockDrop\)/);
   assert.match(app, /addEventListener\("drop", handleBlock0ClauseSlotDrop\)/);
   assert.equal(app.includes("applyInventoryTagByClick"), false);
   assert.equal(previewBuffer.includes("UNRESOLVED STATE RESIDUE"), false);
-  assert.match(previewBuffer, /복구 가능한 관계 단면/);
-  assert.match(previewBuffer, /isCollected[\s\S]*matchedCandidate\.tag[\s\S]*tagGloss/);
-  assert.doesNotMatch(previewBuffer, /: "복구 가능한 관계 단면 · " \+ matchedCandidate\.tag/);
+  assert.match(previewBuffer, /의미를 분류할 구절/);
+  assert.match(previewBuffer, /dataset\.evidenceText = matchedCandidate\.text/);
+  assert.doesNotMatch(previewBuffer, /mappingNode\.textContent = "→ " \+ matchedCandidate\.tag/);
   assert.match(previewBuffer, /preview-tag-mapping/);
-  assert.match(app, /tagView\.gloss/);
+  assert.match(app, /tagView\.isPending/);
+  assert.match(app, /labelSpan\.textContent = tagView\.tag/);
+  assert.match(app, /같은 뜻의 기록/);
+  assert.match(app, /Object\.keys\(findingsByTag\)\.filter/);
+  assert.doesNotMatch(app, /개념 후보 전환/);
+  assert.match(app, /if \(!isSynthesized && !isNormalized\)/);
+  assert.match(app, /triggerConceptActivationEffect\(targetPrefix, tagToCollect\)/);
+  assert.match(styles, /concept-activation-burst/);
+  assert.match(styles, /concept-notification-in/);
+  assert.match(app, /selectEvidenceForClassification/);
+  assert.match(app, /handleEvidenceClassifierClick/);
+  assert.match(app, /selectedTag !== selection\.tag/);
+  assert.match(app, /찾은 구절이 가리키는 개념을 선택하세요/);
+  assert.match(styles, /block0-classifier-choice/);
+  assert.match(styles, /preview-tag-link\.is-awaiting-classification/);
   assert.match(app, /tag-meaning/);
 });
 
@@ -122,7 +150,7 @@ test("the fusion dock separates satisfied premises from draggable arguments", ()
   assert.match(app, /assist\.failures >= 3/);
   assert.match(app, /Math\.min\(3, assist\.level \+ 1\)/);
   assert.match(app, /slice\(0, 1\)/);
-  assert.match(app, /90000, "puzzle-assist-idle"/);
+  assert.doesNotMatch(app, /90000, "puzzle-assist-idle"/);
   assert.match(app, /addEventListener\("scroll", handleInvestigationPreviewActivity/);
 });
 
@@ -262,6 +290,25 @@ test("desktop simplicity reveals one relation at a time and avoids repeated wait
   assert.match(app, /if \(!shouldAnimate\)/);
   assert.match(styles, /\.block0-manuscript-role\s*\{[^}]*font-size:\s*11px/s);
   assert.match(styles, /\.block0-workflow-meta\s*\{[^}]*font-size:\s*11px/s);
+});
+
+test("clicking an empty relation replaces stale logs with a source-specific guide", () => {
+  assert.match(app, /function showRelationSlotEvidenceGuide/);
+  assert.match(app, /clearLog\(\);[\s\S]*setTerminalLogExpanded\(true\);[\s\S]*찾아볼 기록:/);
+  assert.match(app, /확인할 내용:/);
+  assert.match(app, /빈칸\. 눌러서 찾아볼 기록 보기/);
+  assert.equal(app.includes("복구 신호 감지: 복구식의 핵심어와 같은 제목의 기록을 다시 읽어 보십시오."), false);
+});
+
+test("the interface uses one readable scale across records, relations, and logs", () => {
+  assert.match(styles, /Readable Interface Scale/);
+  assert.match(styles, /--type-body:\s*clamp\(14px/);
+  assert.match(styles, /--type-relation:\s*clamp\(16px/);
+  assert.match(styles, /\.preview-line-dialogue \.preview-line-content\s*\{[^}]*font-size:\s*var\(--type-body\)/s);
+  assert.match(styles, /\.block0-manuscript-paragraph\s*\{[^}]*font-size:\s*var\(--type-relation\)/s);
+  assert.match(styles, /\.terminal-log\s*\{[^}]*font-size:\s*var\(--type-ui\)/s);
+  assert.match(styles, /\.auth-card\s*\{[^}]*max-height:\s*calc\(100vh - 36px\)/s);
+  assert.match(styles, /@media \(max-width: 560px\)[\s\S]*--type-body:\s*14px/);
 });
 
 test("the opening keeps only the mystery, player role, and recovery goal", () => {

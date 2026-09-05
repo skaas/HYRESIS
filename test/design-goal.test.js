@@ -19,6 +19,7 @@ import {
   isFinalChainFilled,
   placeFinalChainFragment,
 } from "../src/game/final-chain.js";
+import { getEvidenceClassificationOptions } from "../src/game/evidence-classifier.js";
 
 const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const previewBuffer = readFileSync(new URL("../src/game/preview-buffer.js", import.meta.url), "utf8");
@@ -28,8 +29,10 @@ test("the no-help composition grammar is the mandatory review gate", () => {
   assert.match(app, /구성 규칙 · 먼저 놓은 단면이 바깥 관계가 되고, 연결점은 왼쪽부터 안쪽 값이 됩니다/);
   assert.match(app, /isFusionNeeded: fusionAssist\.level >= 3/);
   assert.match(app, /isFusionDim: fusionAssist\.level >= 3/);
-  assert.match(previewBuffer, /: "복구 가능한 관계 단면"/);
-  assert.doesNotMatch(previewBuffer, /: "복구 가능한 관계 단면 · " \+ matchedCandidate\.tag/);
+  assert.match(previewBuffer, /: "의미를 분류할 구절"/);
+  assert.match(previewBuffer, /is-awaiting-classification/);
+  assert.match(previewBuffer, /isNormalized[\s\S]*"· " \+ matchedCandidate\.tag/);
+  assert.match(previewBuffer, /String\(progress\.count \|\| 0\) \+ "\/" \+ String\(progress\.required \|\| 0\)/);
 
   BLOCK_SPECS.forEach((spec) => {
     (spec.synthesisRules || []).forEach((rule) => {
@@ -44,6 +47,51 @@ test("the no-help composition grammar is the mandatory review gate", () => {
       );
     });
   });
+});
+
+test("life-language questions precede the recovered formulas", () => {
+  BLOCK_SPECS.slice(1).forEach((spec) => {
+    spec.clause.questions.forEach((question) => {
+      assert.ok(question.playerView, `${question.id} needs a player-facing view`);
+      assert.match(question.playerView.questionText, /[?？]$/, `${question.id} needs a life-language question`);
+    });
+  });
+  assert.match(app, /block0-readable-question/);
+});
+
+test("every recovery record uses one meaningful evidence classifier", () => {
+  BLOCK_SPECS.forEach((spec, blockIndex) => {
+    const allBlockTags = new Set(
+      Object.values(spec.files || {}).flatMap((file) =>
+        (file.candidates || []).map((candidate) =>
+          typeof candidate === "string" ? candidate : candidate.tag || candidate.text,
+        ),
+      ),
+    );
+
+    Object.entries(spec.files || {}).forEach(([fileName, file]) => {
+      if (!Array.isArray(file.candidates) || file.candidates.length === 0) return;
+      const expectedTags = new Set(
+        file.candidates.map((candidate) =>
+          typeof candidate === "string" ? candidate : candidate.tag || candidate.text,
+        ),
+      );
+      const options = getEvidenceClassificationOptions(file, spec.files, 3);
+
+      assert.equal(new Set(options).size, options.length, `block${blockIndex} ${fileName} repeats a classifier option`);
+      expectedTags.forEach((tag) => {
+        assert.ok(options.includes(tag), `block${blockIndex} ${fileName} must keep ${tag} selectable`);
+      });
+      assert.ok(
+        options.length >= Math.min(3, allBlockTags.size),
+        `block${blockIndex} ${fileName} needs enough choices for an actual classification`,
+      );
+    });
+  });
+
+  assert.match(app, /getPuzzlePrefixForPath\(previewFilePath\)/);
+  assert.match(app, /selectEvidenceForClassification\(\s*prefix/);
+  assert.match(app, /buildEvidenceClassificationOptions\(fileSpec, \(spec && spec\.files\) \|\| \{\}, 3\)/);
 });
 
 test("every recovery block satisfies at least three of the five flexible criteria", () => {

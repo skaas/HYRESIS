@@ -1,6 +1,6 @@
-/** PREVIEW BUFFER 렌더러: 후보 태그를 링크 버튼으로 치환해 출력한다. */
+import { makeEvidenceKey } from "./evidence-normalization.js?v=20260905-evidence-normalization";
 
-import { getTagPlayerGloss } from "../config/tag-glossary.js?v=20260722-semantic-bridge";
+/** PREVIEW BUFFER 렌더러: 생활 기록의 증거 구절을 링크 버튼으로 치환해 출력한다. */
 
 function getFileNameFromPath(path) {
   var text = String(path || "");
@@ -78,7 +78,7 @@ function getPreviewLineKind(line, inProjectionNote) {
   return "body";
 }
 
-function renderPreviewDialogueLine(container, line, candidates, sourcePath, collectedTags, profileMap, selectedProfileId) {
+function renderPreviewDialogueLine(container, line, candidates, sourcePath, collectedTags, evidenceProgressByTag, selectedEvidenceKey, profileMap, selectedProfileId) {
   var text = String(line || "");
   var colonIndex = text.indexOf(":");
   var speaker = "";
@@ -91,7 +91,7 @@ function renderPreviewDialogueLine(container, line, candidates, sourcePath, coll
   var speakerProfile = null;
 
   if (colonIndex === -1) {
-    return renderPreviewLineWithLinks(container, line, candidates, sourcePath, collectedTags);
+    return renderPreviewLineWithLinks(container, line, candidates, sourcePath, collectedTags, evidenceProgressByTag, selectedEvidenceKey);
   }
 
   speaker = text.slice(0, colonIndex).trim();
@@ -127,7 +127,7 @@ function renderPreviewDialogueLine(container, line, candidates, sourcePath, coll
   container.appendChild(dividerNode);
   container.appendChild(bodyNode);
 
-  return renderPreviewLineWithLinks(bodyNode, dialogue, candidates, sourcePath, collectedTags);
+  return renderPreviewLineWithLinks(bodyNode, dialogue, candidates, sourcePath, collectedTags, evidenceProgressByTag, selectedEvidenceKey);
 }
 
 function normalizePreviewCandidate(candidate) {
@@ -150,7 +150,7 @@ function normalizePreviewCandidate(candidate) {
 }
 
 /** 단일 로그 라인을 분해해 후보 태그 링크 버튼으로 삽입한다. */
-function renderPreviewLineWithLinks(container, line, candidates, sourcePath, collectedTags) {
+function renderPreviewLineWithLinks(container, line, candidates, sourcePath, collectedTags, evidenceProgressByTag, selectedEvidenceKey) {
   var text = String(line || "");
   var sortedCandidates = (candidates || []).map(normalizePreviewCandidate).filter(function keepCandidate(candidate) {
     return Boolean(candidate.text) && Boolean(candidate.tag);
@@ -180,26 +180,40 @@ function renderPreviewLineWithLinks(container, line, candidates, sourcePath, col
     }
 
     var tagButton = document.createElement("button");
-    var isCollected = (collectedTags || []).indexOf(matchedCandidate.tag) !== -1;
-    var tagGloss = getTagPlayerGloss(matchedCandidate.tag);
+    var progress = (evidenceProgressByTag || {})[matchedCandidate.tag] || {};
+    var evidenceKey = makeEvidenceKey(sourcePath, matchedCandidate.text);
+    var isNormalized = (collectedTags || []).indexOf(matchedCandidate.tag) !== -1;
+    var isCollected = isNormalized || (progress.collectedKeys || []).indexOf(evidenceKey) !== -1;
+    var isSelectedForClassification = !isCollected && evidenceKey === String(selectedEvidenceKey || "");
     tagButton.type = "button";
     tagButton.className = "preview-tag-link";
     tagButton.dataset.tag = matchedCandidate.tag;
+    tagButton.dataset.evidenceText = matchedCandidate.text;
     tagButton.dataset.path = sourcePath || "";
     tagButton.appendChild(document.createTextNode(matchedCandidate.text));
-    tagButton.title = isCollected
-      ? "복구된 관계 단면 · " + matchedCandidate.tag + " · " + tagGloss
-      : "복구 가능한 관계 단면";
+    tagButton.title = isNormalized
+      ? "정규화 완료 · " + matchedCandidate.tag
+      : (isCollected
+        ? matchedCandidate.tag + " 후보 " + String(progress.count || 0) + "/" + String(progress.required || 0)
+        : (isSelectedForClassification ? "의미 분류 대기 중" : "의미를 분류할 구절"));
     tagButton.setAttribute(
       "aria-label",
-      isCollected
-        ? matchedCandidate.text + ", 복구된 관계 단면. " + matchedCandidate.tag + ", " + tagGloss
-        : matchedCandidate.text + ", 관계 단면 추출"
+      isNormalized
+        ? matchedCandidate.text + ", " + matchedCandidate.tag + " 개념으로 정규화됨"
+        : (isCollected
+          ? matchedCandidate.text + ", " + matchedCandidate.tag + " 개념 후보의 증거 " + String(progress.count || 0) + "/" + String(progress.required || 0)
+        : matchedCandidate.text + (isSelectedForClassification ? ", 분류할 구절로 선택됨" : ", 의미 분류를 위해 선택")
+        )
     );
+    if (isSelectedForClassification) {
+      tagButton.classList.add("is-awaiting-classification");
+    }
     if (isCollected) {
       var mappingNode = document.createElement("span");
       mappingNode.className = "preview-tag-mapping";
-      mappingNode.textContent = "→ " + matchedCandidate.tag;
+      mappingNode.textContent = isNormalized
+        ? "· " + matchedCandidate.tag
+        : "· " + matchedCandidate.tag + " " + String(progress.count || 0) + "/" + String(progress.required || 0);
       mappingNode.setAttribute("aria-hidden", "true");
       tagButton.appendChild(mappingNode);
       tagButton.classList.add("is-collected");
@@ -219,6 +233,8 @@ export function renderPreviewBufferWithTagLinks(options) {
   var lines = options && options.lines;
   var fileSpecByPath = (options && options.fileSpecByPath) || {};
   var collectedTags = (options && options.collectedTags) || [];
+  var evidenceProgressByTag = (options && options.evidenceProgressByTag) || {};
+  var selectedEvidenceKey = String((options && options.selectedEvidenceKey) || "");
   var extractedPreview = extractLeadingPreviewMeta(lines);
   var safeLines = extractedPreview.bodyLines.filter(function hideIntegrityMetadata(line) {
     return String(line || "").trim().indexOf("hashline=") !== 0;
@@ -310,11 +326,13 @@ export function renderPreviewBufferWithTagLinks(options) {
         candidates,
         path,
         collectedTags,
+        evidenceProgressByTag,
+        selectedEvidenceKey,
         speakerProfiles,
         selectedProfileId,
       );
     } else {
-      matchedInLine = renderPreviewLineWithLinks(contentNode, safeLines[lineIndex], candidates, path, collectedTags);
+      matchedInLine = renderPreviewLineWithLinks(contentNode, safeLines[lineIndex], candidates, path, collectedTags, evidenceProgressByTag, selectedEvidenceKey);
     }
     Object.keys(matchedInLine).forEach(function markMatched(tag) {
       matchedTags[tag] = true;

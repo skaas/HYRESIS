@@ -1,7 +1,7 @@
 import { GAME_CONFIG, OPENING_SEQUENCE } from "./src/config/config.js";
-import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js?v=20260811-copy-trim";
-import { BLOCK1_SPEC } from "./src/config/block1.js?v=20260811-copy-trim";
-import { BLOCK_SPECS } from "./src/config/blocks.js?v=20260729-reasoning-first";
+import { BLOCK0_SPEC, TAG_CATEGORY_MAP, TAG_COMPOSITION_SIGNATURES } from "./src/config/block0.js?v=20260905-relation-slot-guides";
+import { BLOCK1_SPEC } from "./src/config/block1.js?v=20260905-relation-slot-guides";
+import { BLOCK_SPECS } from "./src/config/blocks.js?v=20260905-relation-slot-guides";
 import { getTagPlayerGloss } from "./src/config/tag-glossary.js?v=20260722-semantic-bridge";
 import { WORLD_OBSERVER_NOTES } from "./src/config/world-notes.js?v=20260722-setting-review";
 import { FINAL_CHAIN_SPEC } from "./src/config/final-chain.js?v=20260729-six-layer-chain";
@@ -56,7 +56,13 @@ import {
   resolveExplicitSynthesis,
   runTypeDrivenSynthesis,
 } from "./src/game/synthesis-engine.js?v=20260719-explicit-guard";
-import { renderPreviewBufferWithTagLinks as renderPreviewBuffer } from "./src/game/preview-buffer.js?v=20260811-copy-trim";
+import { renderPreviewBufferWithTagLinks as renderPreviewBuffer } from "./src/game/preview-buffer.js?v=20260905-meaning-classifier";
+import {
+  buildEvidenceCatalog,
+  getEvidenceRequirement,
+  makeEvidenceKey,
+} from "./src/game/evidence-normalization.js?v=20260905-evidence-normalization";
+import { getEvidenceClassificationOptions as buildEvidenceClassificationOptions } from "./src/game/evidence-classifier.js?v=20260905-all-records";
 import {
   clearFinalChainSlot,
   createEmptyFinalChainOrder,
@@ -120,6 +126,20 @@ var block0FusionDraft = {
   argMismatch: [],
 };
 var puzzleAssistStateByPrefix = {};
+var evidenceFindingsByPrefix = {
+  block0: {},
+  block1: {},
+  block2: {},
+  block3: {},
+  block4: {},
+  block5: {},
+};
+var recentlyActivatedTagByPrefix = {};
+var conceptActivationTimer = 0;
+var evidenceClassificationSelection = null;
+var evidenceClassificationFeedback = "";
+var evidenceClassificationMismatchTag = "";
+var evidenceClassificationFeedbackTimer = 0;
 var puzzleIdleHintTimer = 0;
 var block0RecoveryMetaByFile = {};
 var block1RecoveryMetaByFile = {};
@@ -788,6 +808,7 @@ function parsePromptFormulaParts(question) {
     return {
       kind: "roles",
       fieldLabel: String(playerView.fieldLabel || "").trim(),
+      questionText: String(playerView.questionText || "").trim(),
       rows: playerView.rows.map(function normalizePlayerViewRow(row) {
         return {
           label: String((row && row.label) || "정보").trim(),
@@ -1033,24 +1054,8 @@ function recordPuzzleAssistFailure(prefix, cause) {
 }
 
 function touchPuzzleActivity(prefix) {
-  var safePrefix = String(prefix || getActivePuzzlePrefix() || "block0");
+  void prefix;
   clearPuzzleIdleHint();
-  if (
-    safePrefix === "block0" ||
-    state.phase !== FLOW_PHASE.STREAMING ||
-    !state[safePrefix + "Started"] ||
-    state[safePrefix + "Completed"]
-  ) {
-    return;
-  }
-  puzzleIdleHintTimer = scheduleRuntimeTimeout(function surfaceLogDirection() {
-    puzzleIdleHintTimer = 0;
-    raisePuzzleAssistLevel(
-      safePrefix,
-      1,
-      "복구 신호 감지: 복구식의 핵심어와 같은 제목의 기록을 다시 읽어 보십시오."
-    );
-  }, 90000, "puzzle-assist-idle");
 }
 
 function getQuestionUiText(question, key) {
@@ -2082,6 +2087,7 @@ function setupBlockLifecycles() {
       state.selectedProfileId = "";
       state.block0DragHintShown = false;
       state.block0DiscoveredRecipes = [];
+      resetEvidencePhrases("block0");
       fileTransferIntroPlayed = false;
       nextBlockSearchActive = false;
       block0RecoveryMetaByFile = {};
@@ -2113,6 +2119,7 @@ function setupBlockLifecycles() {
   block1Lifecycle = runBlockLifecycle(BLOCK1_SPEC, {
     reset: function resetBlock1(spec) {
       resetBlock1Progress(state, spec.initialIntegrity || 18);
+      resetEvidencePhrases("block1");
       block1RecoveryMetaByFile = {};
       block1RecoveryRootMeta = null;
       block1ActiveRecoveryFile = "";
@@ -2189,6 +2196,7 @@ function createSequentialBlockLifecycle(prefix, spec) {
   return runBlockLifecycle(spec, {
     reset: function resetSequentialBlock(currentSpec) {
       resetSequentialBlockProgress(state, prefix, currentSpec.initialIntegrity || state[prefix + "Integrity"] || 18);
+      resetEvidencePhrases(prefix);
       blockRecoveryMetaByPrefix[prefix] = {};
       blockRecoveryRootMetaByPrefix[prefix] = null;
       blockActiveRecoveryFileByPrefix[prefix] = "";
@@ -2477,6 +2485,11 @@ function cacheElements() {
   elements.blockWindowDock = document.getElementById("block-window-dock");
   elements.block0ToolShelf = document.getElementById("block0-tool-shelf");
   elements.block0ToolNote = document.getElementById("block0-tool-note");
+  elements.block0Classifier = document.getElementById("block0-classifier");
+  elements.block0ClassifierSource = document.getElementById("block0-classifier-source");
+  elements.block0ClassifierQuote = document.getElementById("block0-classifier-quote");
+  elements.block0ClassifierChoices = document.getElementById("block0-classifier-choices");
+  elements.block0ClassifierFeedback = document.getElementById("block0-classifier-feedback");
   elements.block0InventoryGroup = document.getElementById("block0-inventory-group");
   elements.block0FusionGroup = document.getElementById("block0-fusion-group");
   elements.block0ActionCard = document.getElementById("block0-action-card");
@@ -2529,6 +2542,9 @@ function bindInputEvents() {
     elements.block0TagInventory.addEventListener("dragend", handleBlock0InventoryDragEnd);
     elements.block0TagInventory.addEventListener("dragover", handleBlock0InventoryDragOver);
     elements.block0TagInventory.addEventListener("drop", handleBlock0InventoryDrop);
+  }
+  if (elements.block0Classifier) {
+    elements.block0Classifier.addEventListener("click", handleEvidenceClassifierClick);
   }
   if (elements.block0FusionDock) {
     elements.block0FusionDock.addEventListener("dragover", handleBlock0FusionDockDragOver);
@@ -3369,6 +3385,10 @@ function renderPreviewBufferWithTagLinks(path, lines) {
     lines: lines,
     fileSpecByPath: getPuzzleFileIndex(prefix),
     collectedTags: state[prefix + "CollectedTags"],
+    evidenceProgressByTag: getEvidenceProgressMap(prefix),
+    selectedEvidenceKey: evidenceClassificationSelection && evidenceClassificationSelection.prefix === prefix
+      ? evidenceClassificationSelection.key
+      : "",
     speakerProfiles: spec && spec.profiles ? spec.profiles : {},
     selectedProfileId: state.selectedProfileId || "",
   });
@@ -3784,6 +3804,8 @@ function buildBlock0PanelViewModel() {
   var fusionAssistRule = getCurrentFusionAssistRule(prefix, spec);
   var fusionExpectedOperator = fusionAssistRule ? getFusionRuleOperator(fusionAssistRule) : "";
   var fusionAssist = getPuzzleAssistState(prefix);
+  var pendingEvidenceTags = getPendingEvidenceTags(prefix);
+  var classifier = getEvidenceClassifierView(prefix);
   var fusionSlots = block0FusionDraft.expectedTypes.map(function toSlot(expectedType, idx) {
     return {
       index: idx,
@@ -3810,7 +3832,25 @@ function buildBlock0PanelViewModel() {
       isAssistOperator: isSuggestedOperator,
       isFusionNeeded: fusionAssist.level >= 3 && Boolean(block0FusionDraft.operator) && isSuggested,
       isFusionDim: fusionAssist.level >= 3 && Boolean(block0FusionDraft.operator) && !isSuggested && !isSuggestedOperator,
+      isNewlyActivated: recentlyActivatedTagByPrefix[prefix] === tag,
     };
+  });
+  pendingEvidenceTags.forEach(function appendPendingEvidence(tag) {
+    var progress = getEvidenceProgress(prefix, tag);
+    tags.push({
+      tag: tag,
+      evidenceCount: progress.count,
+      evidenceRequired: progress.required,
+      evidenceRemaining: progress.remaining,
+      isPending: true,
+      index: -1,
+      type: "evidence",
+      signature: [],
+      selected: false,
+      isAssistOperator: false,
+      isFusionNeeded: false,
+      isFusionDim: false,
+    });
   });
   var isBlock0 = prefix === "block0";
   var action = buildWorkbenchActionViewModel(prefix);
@@ -3826,7 +3866,11 @@ function buildBlock0PanelViewModel() {
   var workflowStep = state[prefix + "Completed"]
     ? 3
     : ((block0FusionDraft.operator || hasCompositeTag || hasSolvedRelation) ? 3 : (collectedTags.length > 0 ? 2 : 1));
-  var toolInstruction = block0FusionDraft.operator
+  var toolInstruction = classifier.active
+    ? "찾은 구절이 가리키는 개념을 선택하세요."
+    : collectedTags.length === 0 && pendingEvidenceTags.length > 0
+    ? "보관한 개념 후보와 같은 뜻의 기록을 더 찾아 확정하세요."
+    : block0FusionDraft.operator
     ? (fusionAssist.level >= 3
       ? "도움 표시된 단면을 빈 연결점에 놓으세요."
       : "관계의 뜻에 맞는 단면을 빈 연결점에 놓으세요.")
@@ -3836,6 +3880,11 @@ function buildBlock0PanelViewModel() {
   return {
     integrity: state[prefix + "Integrity"],
     workflowStep: workflowStep,
+    normalizedTagCount: collectedTags.length,
+    pendingEvidenceConceptCount: pendingEvidenceTags.length,
+    pendingEvidenceTag: pendingEvidenceTags[0] || "",
+    pendingEvidenceProgress: pendingEvidenceTags.length > 0 ? getEvidenceProgress(prefix, pendingEvidenceTags[0]) : null,
+    classifier: classifier,
     toolInstruction: toolInstruction,
     action: action,
     tags: tags,
@@ -3939,6 +3988,9 @@ function renderReadableLogicHtml(options) {
   var titleHtml = safeOptions.fieldLabel
     ? '<div class="block0-readable-logic-title">' + escapeChapterInterpretationText(safeOptions.fieldLabel) + "</div>"
     : "";
+  var questionHtml = safeOptions.questionText
+    ? '<p class="block0-readable-question">' + escapeChapterInterpretationText(safeOptions.questionText) + "</p>"
+    : "";
   var rowsHtml = rows.map(function renderReadableRow(row) {
     var roleClass = row.role === "premise" ? " is-premise" : (row.role === "subject" ? " is-subject" : " is-context");
     var noteHtml = row.note
@@ -3966,7 +4018,7 @@ function renderReadableLogicHtml(options) {
     }).join(", ") + ", " + connectorText + ", " + resultLabel;
     return (
       '<div class="block0-readable-logic is-compact" aria-label="' + escapeChapterInterpretationText(accessibleLabel) + '">' +
-      titleHtml +
+      titleHtml + questionHtml +
       '<div class="block0-readable-compact-inputs">' + compactConditionsHtml + "</div>" +
       '<span class="block0-readable-arrow" aria-hidden="true">→</span>' +
       '<div class="block0-readable-result-value">' + String(safeOptions.resultHtml || "") + "</div>" +
@@ -3975,7 +4027,7 @@ function renderReadableLogicHtml(options) {
   }
   return (
     '<div class="block0-readable-logic' + (safeOptions.compact ? " is-compact" : "") + '">' +
-    titleHtml +
+    titleHtml + questionHtml +
     '<div class="block0-readable-conditions">' + rowsHtml + "</div>" +
     '<div class="block0-readable-connector">' + escapeChapterInterpretationText(connectorText) + "</div>" +
     '<div class="block0-readable-result">' +
@@ -4008,6 +4060,9 @@ function renderBlock0BatchSlotHtml(slotView) {
   var formulaParts = slotView.formulaParts;
   var fieldClasses = "block0-clause-field";
   var lockedAttribute = slotView.locked ? ' data-slot-locked="true" disabled aria-disabled="true"' : ' data-slot-locked="false"';
+  var guideAttribute = !slotView.filled && !slotView.locked
+    ? ' aria-label="빈칸. 눌러서 찾아볼 기록 보기" title="눌러서 찾아볼 기록 보기"'
+    : "";
   var stageHtml = slotView.stageLabel
     ? '<div class="block0-clause-field-stage">' + escapeChapterInterpretationText(slotView.stageLabel) + "</div>"
     : "";
@@ -4027,7 +4082,7 @@ function renderBlock0BatchSlotHtml(slotView) {
   }
   if (formulaParts && (formulaParts.kind === "conditions" || formulaParts.kind === "roles")) {
     var readableResultButtonHtml = (
-      '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + '>' +
+      '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + guideAttribute + '>' +
       (slotView.currentValue ? "[" + slotView.currentValue + "]" : "[       ]") +
       "</button>"
     );
@@ -4036,6 +4091,7 @@ function renderBlock0BatchSlotHtml(slotView) {
       stageHtml +
       renderReadableLogicHtml({
         fieldLabel: formulaParts.fieldLabel,
+        questionText: formulaParts.questionText,
         conditions: formulaParts.conditions,
         rows: formulaParts.rows,
         connector: formulaParts.connector,
@@ -4051,7 +4107,7 @@ function renderBlock0BatchSlotHtml(slotView) {
       stageHtml +
       '<div class="block0-clause-equation">' +
       '<span class="block0-clause-equation-prefix">' + escapeChapterInterpretationText(formulaParts.prefix) + "</span>" +
-      '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + '>' +
+      '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + guideAttribute + '>' +
       (slotView.currentValue ? "[" + slotView.currentValue + "]" : "[       ]") +
       "</button>" +
       (formulaParts.suffix ? '<span class="block0-clause-equation-suffix">' + escapeChapterInterpretationText(formulaParts.suffix) + "</span>" : "") +
@@ -4067,7 +4123,7 @@ function renderBlock0BatchSlotHtml(slotView) {
     '<span class="block0-clause-field-state">' + slotView.statusText + "</span>" +
     "</div>" +
     '<div class="block0-clause-field-value-label">' + slotView.valueText + "</div>" +
-    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + '>' +
+    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' + lockedAttribute + guideAttribute + '>' +
     (slotView.currentValue ? "[" + slotView.currentValue + "]" : "[값 누락]") +
     "</button>" +
     "</div>"
@@ -4448,7 +4504,8 @@ function renderBlock0DocumentSlotHtml(slotView, fallbackText) {
     slotClasses += " mismatch";
   }
   return (
-    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '">' +
+    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' +
+    (!slotView.filled ? ' aria-label="빈칸. 눌러서 찾아볼 기록 보기" title="눌러서 찾아볼 기록 보기"' : '') + '>' +
     (slotView.currentValue ? "[" + slotView.currentValue + "]" : "[" + fallbackText + "]") +
     "</button>"
   );
@@ -4465,7 +4522,8 @@ function renderBlock0QuotedDocumentSlotHtml(slotView, fallbackText) {
     slotClasses += " mismatch";
   }
   return (
-    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '">' +
+    '<button type="button" class="' + slotClasses + '" data-slot-key="' + slotView.slotKey + '"' +
+    (!slotView.filled ? ' aria-label="빈칸. 눌러서 찾아볼 기록 보기" title="눌러서 찾아볼 기록 보기"' : '') + '>' +
     (slotView.currentValue || fallbackText) +
     "</button>"
   );
@@ -4770,13 +4828,207 @@ function renderBlock0WorkflowStatus(vm) {
     ? "형상 연쇄 " + ensureFinalChainRuntimeState().filter(Boolean).length + "/6"
     : (vm.clauseCompleted
       ? "복구 완료"
-      : "무결성 " + vm.integrity + "% · 단면 " + vm.tags.length);
+      : "무결성 " + vm.integrity + "% · 단면 " + vm.normalizedTagCount +
+        (vm.pendingEvidenceConceptCount === 1 && vm.pendingEvidenceTag && vm.pendingEvidenceProgress
+          ? " · 후보 " + vm.pendingEvidenceTag + " " + vm.pendingEvidenceProgress.count + "/" + vm.pendingEvidenceProgress.required
+          : (vm.pendingEvidenceConceptCount > 1 ? " · 개념 후보 " + vm.pendingEvidenceConceptCount + "개" : ""))
+        );
   return (
     '<div class="block0-workflow">' +
     '<span class="block0-workflow-step is-current"><b>' + stepNumber + "/" + labels.length + "</b> " + stepLabel + "</span>" +
     '<span class="block0-workflow-meta">' + metaText + "</span>" +
     "</div>"
   );
+}
+
+function resetEvidencePhrases(prefix) {
+  var safePrefix = String(prefix || "block0");
+  evidenceFindingsByPrefix[safePrefix] = {};
+  recentlyActivatedTagByPrefix[safePrefix] = "";
+  if (evidenceClassificationSelection && evidenceClassificationSelection.prefix === safePrefix) {
+    evidenceClassificationSelection = null;
+    evidenceClassificationFeedback = "";
+    evidenceClassificationMismatchTag = "";
+  }
+}
+
+function getEvidenceClassificationOptions(prefix, path) {
+  var safePrefix = String(prefix || "block0");
+  var fileSpec = getPuzzleFileIndex(safePrefix)[String(path || "")] || {};
+  var spec = getPuzzleSpec(safePrefix);
+  return buildEvidenceClassificationOptions(fileSpec, (spec && spec.files) || {}, 3);
+}
+
+function getEvidenceClassifierView(prefix) {
+  var safePrefix = String(prefix || "block0");
+  var selection = evidenceClassificationSelection;
+  if (!selection || selection.prefix !== safePrefix) {
+    return { active: false, text: "", source: "", options: [], feedback: "", mismatchTag: "" };
+  }
+  return {
+    active: true,
+    text: selection.text,
+    source: getFileNameFromPath(selection.path),
+    options: selection.options.slice(),
+    feedback: evidenceClassificationFeedback,
+    mismatchTag: evidenceClassificationMismatchTag,
+  };
+}
+
+function clearEvidenceClassification() {
+  evidenceClassificationSelection = null;
+  evidenceClassificationFeedback = "";
+  evidenceClassificationMismatchTag = "";
+  if (evidenceClassificationFeedbackTimer) {
+    clearRuntimeTimer(evidenceClassificationFeedbackTimer);
+    evidenceClassificationFeedbackTimer = 0;
+  }
+}
+
+function selectEvidenceForClassification(prefix, tag, text, path) {
+  var safePrefix = String(prefix || "block0");
+  var safeTag = String(tag || "");
+  var safeText = String(text || "").trim();
+  var safePath = String(path || "");
+  if (!safeTag || !safeText || !safePath) {
+    return;
+  }
+  clearEvidenceClassification();
+  evidenceClassificationSelection = {
+    prefix: safePrefix,
+    tag: safeTag,
+    text: safeText,
+    path: safePath,
+    key: makeEvidenceKey(safePath, safeText),
+    options: getEvidenceClassificationOptions(safePrefix, safePath),
+  };
+}
+
+function handleEvidenceClassifierClick(clickEvent) {
+  var target = clickEvent.target ? clickEvent.target.closest("[data-classification-tag]") : null;
+  var selectedTag = target && target.dataset ? String(target.dataset.classificationTag || "") : "";
+  var selection = evidenceClassificationSelection;
+  if (!target || !selectedTag || !selection || selection.prefix !== getActivePuzzlePrefix()) {
+    return;
+  }
+  if (selectedTag !== selection.tag) {
+    evidenceClassificationFeedback = "선택한 ‘" + selectedTag + "’ 개념에는 해당하지 않습니다. 구절을 다시 읽어보세요.";
+    evidenceClassificationMismatchTag = selectedTag;
+    if (evidenceClassificationFeedbackTimer) {
+      clearRuntimeTimer(evidenceClassificationFeedbackTimer);
+    }
+    renderBlock0Panel();
+    evidenceClassificationFeedbackTimer = scheduleRuntimeTimeout(function clearClassificationFeedback() {
+      evidenceClassificationFeedback = "";
+      evidenceClassificationMismatchTag = "";
+      evidenceClassificationFeedbackTimer = 0;
+      renderBlock0Panel();
+    }, 900, "evidence-classification-feedback-clear");
+    return;
+  }
+
+  clearEvidenceClassification();
+  collectBlock0Tag(
+    selection.tag,
+    selection.tag,
+    selection.prefix,
+    "fragment",
+    selection.text,
+    selection.path
+  );
+  if (previewFilePath && previewFileLines.length > 0 && getPuzzleFileIndex(selection.prefix)[previewFilePath]) {
+    renderPreviewBufferWithTagLinks(previewFilePath, previewFileLines);
+  }
+}
+
+function triggerConceptActivationEffect(prefix, tag) {
+  var safePrefix = String(prefix || "block0");
+  var safeTag = String(tag || "");
+  if (!safeTag) {
+    return;
+  }
+  recentlyActivatedTagByPrefix[safePrefix] = safeTag;
+  if (conceptActivationTimer) {
+    clearRuntimeTimer(conceptActivationTimer);
+  }
+  conceptActivationTimer = scheduleRuntimeTimeout(function clearConceptActivationEffect() {
+    if (recentlyActivatedTagByPrefix[safePrefix] === safeTag) {
+      recentlyActivatedTagByPrefix[safePrefix] = "";
+    }
+    conceptActivationTimer = 0;
+    renderBlock0Panel();
+  }, 1100, "concept-activation-clear");
+}
+
+function getEvidenceCatalogForPrefix(prefix) {
+  var spec = getPuzzleSpec(String(prefix || "block0"));
+  return buildEvidenceCatalog((spec && spec.files) || {});
+}
+
+function getEvidenceProgress(prefix, tag) {
+  var safePrefix = String(prefix || "block0");
+  var safeTag = String(tag || "");
+  var findingsByTag = evidenceFindingsByPrefix[safePrefix] || {};
+  var findings = Array.isArray(findingsByTag[safeTag]) ? findingsByTag[safeTag] : [];
+  var spec = getPuzzleSpec(safePrefix);
+  var required = getEvidenceRequirement((spec && spec.files) || {}, safeTag);
+  return {
+    tag: safeTag,
+    count: findings.length,
+    required: required,
+    remaining: Math.max(0, required - findings.length),
+    findings: findings.slice(),
+    normalized: (state[safePrefix + "CollectedTags"] || []).indexOf(safeTag) !== -1,
+  };
+}
+
+function getEvidenceProgressMap(prefix) {
+  var safePrefix = String(prefix || "block0");
+  var catalog = getEvidenceCatalogForPrefix(safePrefix);
+  var progressMap = {};
+  Object.keys(catalog).forEach(function mapEvidenceProgress(tag) {
+    var progress = getEvidenceProgress(safePrefix, tag);
+    progressMap[tag] = {
+      count: progress.count,
+      required: progress.required,
+      normalized: progress.normalized,
+      collectedKeys: progress.findings.map(function toKey(item) { return item.key; }),
+    };
+  });
+  return progressMap;
+}
+
+function getPendingEvidenceTags(prefix) {
+  var safePrefix = String(prefix || "block0");
+  var findingsByTag = evidenceFindingsByPrefix[safePrefix] || {};
+  var collectedTags = state[safePrefix + "CollectedTags"] || [];
+  return Object.keys(findingsByTag).filter(function isPendingEvidence(tag) {
+    return collectedTags.indexOf(tag) === -1 && Array.isArray(findingsByTag[tag]) && findingsByTag[tag].length > 0;
+  });
+}
+
+function rememberEvidencePhrase(prefix, tag, evidenceText, evidencePath) {
+  var safePrefix = String(prefix || "block0");
+  var safeTag = String(tag || "");
+  var safeText = String(evidenceText || "").trim();
+  var safePath = String(evidencePath || "");
+  var key = makeEvidenceKey(safePath, safeText);
+  var findings = null;
+  if (!safeTag || !safeText || !safePath) {
+    return { added: false, progress: getEvidenceProgress(safePrefix, safeTag) };
+  }
+  if (!evidenceFindingsByPrefix[safePrefix]) {
+    evidenceFindingsByPrefix[safePrefix] = {};
+  }
+  if (!Array.isArray(evidenceFindingsByPrefix[safePrefix][safeTag])) {
+    evidenceFindingsByPrefix[safePrefix][safeTag] = [];
+  }
+  findings = evidenceFindingsByPrefix[safePrefix][safeTag];
+  if (findings.some(function alreadyStored(item) { return item.key === key; })) {
+    return { added: false, progress: getEvidenceProgress(safePrefix, safeTag) };
+  }
+  findings.push({ key: key, path: safePath, text: safeText });
+  return { added: true, progress: getEvidenceProgress(safePrefix, safeTag) };
 }
 
 function installTuiWindowManager() {
@@ -4996,7 +5248,10 @@ function installTuiWindowManager() {
     openWindow(windowName);
   });
 
-  document.getElementById("tui-arrange").addEventListener("click", arrangeWindows);
+  var arrangeButton = document.getElementById("tui-arrange");
+  if (arrangeButton) {
+    arrangeButton.addEventListener("click", arrangeWindows);
+  }
   document.getElementById("tui-notification-toggle").addEventListener("click", function toggleNotificationCenter() {
     document.getElementById("tui-notification-center").classList.toggle("is-hidden");
   });
@@ -5037,9 +5292,13 @@ function refreshTuiOsShell(notice) {
   var processHtml = [];
   var activeTracePrefix = getActivePuzzlePrefix();
   var recoveryTitle = document.querySelector(".recovery-shell-title");
+  var currentTrace = document.getElementById("tui-current-trace");
 
   if (recoveryTitle) {
     recoveryTitle.innerHTML = '<span class="tui-pane-index">02</span> TRACE · ' + getTuiTraceTitle(activeTracePrefix);
+  }
+  if (currentTrace) {
+    currentTrace.textContent = getTuiTraceTitle(activeTracePrefix);
   }
 
   if (processList) {
@@ -5127,16 +5386,23 @@ function renderTuiNotificationHistory() {
   }).join("");
 }
 
-function showTuiRecoveryNotification(tag, prefix, kind) {
+function showTuiRecoveryNotification(tag, prefix, kind, evidenceText, evidenceProgress) {
   var stack = document.getElementById("tui-notification-stack");
   var safePrefix = prefix || getActivePuzzlePrefix();
   var sourceName = String(previewFilePath || "ZERO DRIVE").split("/").pop() || "ZERO DRIVE";
-  var kindLabel = kind === "synthesized" ? "RELATION SYNTHESIZED" : "RELATION FRAGMENT RECOVERED";
+  var isSynthesized = kind === "synthesized";
+  var isNormalized = kind === "normalized";
+  if (!isSynthesized && !isNormalized) {
+    return;
+  }
+  var progress = evidenceProgress || {};
+  var displayText = String(tag || "");
+  var kindLabel = isSynthesized ? "RELATION SYNTHESIZED" : "CONCEPT ACTIVATED";
   var notification = {
-    tag: String(tag || ""),
+    tag: displayText || "생활 기록 증거",
     prefix: safePrefix,
     source: sourceName,
-    gloss: getTagPlayerGloss(tag),
+    gloss: getTagPlayerGloss(tag) + " · 이제 관계에 배치할 수 있습니다.",
     kindLabel: kindLabel,
   };
 
@@ -5220,11 +5486,14 @@ function handleBlockWindowDockClick(clickEvent) {
 
 function renderBlock0Panel() {
   var vm = buildBlock0PanelViewModel();
+  var classifierVisible = !vm.clauseCompleted && Boolean(vm.classifier && vm.classifier.active);
   var inventoryVisible = !vm.clauseCompleted && vm.tags.length > 0;
-  var fusionVisible = !vm.clauseCompleted && (vm.tags.length > 0 || vm.fusion.active);
+  var fusionVisible = !vm.clauseCompleted && (vm.normalizedTagCount > 0 || vm.fusion.active);
 
   renderBlockWindowDock();
   refreshTuiOsShell();
+
+  renderEvidenceClassifier(vm.classifier);
 
   if (elements.block0InventoryGroup) {
     elements.block0InventoryGroup.classList.toggle("is-hidden", !inventoryVisible);
@@ -5233,7 +5502,7 @@ function renderBlock0Panel() {
     elements.block0FusionGroup.classList.toggle("is-hidden", !fusionVisible);
   }
   if (elements.block0ToolShelf) {
-    elements.block0ToolShelf.classList.toggle("is-hidden", !inventoryVisible && !fusionVisible);
+    elements.block0ToolShelf.classList.toggle("is-hidden", !classifierVisible && !inventoryVisible && !fusionVisible);
   }
   if (elements.block0ToolNote) {
     elements.block0ToolNote.textContent = vm.toolInstruction;
@@ -5286,7 +5555,7 @@ function renderBlock0Panel() {
         var meaningSpan = document.createElement("span");
         var hintSpan = document.createElement("span");
         chip.type = "button";
-        chip.className = "block0-tag-btn collected";
+        chip.className = "block0-tag-btn " + (tagView.isPending ? "is-pending" : "collected is-normalized");
         chip.dataset.tag = tagView.tag;
         chip.dataset.index = String(tagView.index);
         chip.dataset.type = tagView.type;
@@ -5296,17 +5565,30 @@ function renderBlock0Panel() {
         chip.classList.toggle("is-fusion-needed", Boolean(tagView.isFusionNeeded));
         chip.classList.toggle("is-fusion-dim", Boolean(tagView.isFusionDim));
         chip.classList.toggle("is-selected", Boolean(tagView.selected));
-        chip.title = tagView.tag + " · " + tagView.gloss + " · " + tagView.projection.label;
-        chip.draggable = true;
-        chip.setAttribute("aria-label", tagView.tag + ", " + tagView.gloss + ". 드래그하거나 선택하여 옮기기");
+        chip.classList.toggle("is-activation-burst", Boolean(tagView.isNewlyActivated));
+        chip.title = tagView.isPending
+          ? tagView.tag + " 개념 후보 · 같은 뜻의 기록 " + tagView.evidenceRemaining + "개를 더 찾으세요."
+          : tagView.tag + " · " + tagView.gloss + " · " + tagView.projection.label;
+        chip.draggable = !tagView.isPending;
+        chip.disabled = Boolean(tagView.isPending);
+        chip.setAttribute(
+          "aria-label",
+          tagView.isPending
+            ? tagView.tag + " 개념 후보, 증거 " + tagView.evidenceCount + "/" + tagView.evidenceRequired
+            : tagView.tag + ", " + tagView.gloss + ". 드래그하거나 선택하여 옮기기"
+        );
         projectionWrap.className = "shape-projection-wrap";
-        projectionWrap.innerHTML = renderShapeProjectionGlyph(tagView.projection);
+        projectionWrap.innerHTML = tagView.isPending
+          ? '<span class="pending-evidence-glyph" aria-hidden="true">' + tagView.evidenceCount + '/' + tagView.evidenceRequired + '</span>'
+          : renderShapeProjectionGlyph(tagView.projection);
         chip.appendChild(projectionWrap);
         copyWrap.className = "tag-copy";
         labelSpan.className = "tag-label";
         labelSpan.textContent = tagView.tag;
         meaningSpan.className = "tag-meaning";
-        meaningSpan.textContent = tagView.gloss;
+        meaningSpan.textContent = tagView.isPending
+          ? "개념 후보 · 같은 뜻의 기록 " + tagView.evidenceRemaining + "개 더 필요"
+          : tagView.gloss;
         copyWrap.appendChild(labelSpan);
         copyWrap.appendChild(meaningSpan);
         chip.appendChild(copyWrap);
@@ -5440,6 +5722,39 @@ function renderBlock0Panel() {
   var manuscriptOpenButton = document.getElementById("block0-manuscript-open");
   if (manuscriptOpenButton) {
     manuscriptOpenButton.addEventListener("click", handleBlock0ManuscriptOpenClick);
+  }
+}
+
+function renderEvidenceClassifier(classifier) {
+  var view = classifier || { active: false, options: [] };
+  if (elements.block0Classifier) {
+    elements.block0Classifier.classList.toggle("is-hidden", !view.active);
+  }
+  if (!view.active) {
+    return;
+  }
+  if (elements.block0ClassifierSource) {
+    elements.block0ClassifierSource.textContent = view.source ? "SOURCE · " + view.source : "";
+  }
+  if (elements.block0ClassifierQuote) {
+    elements.block0ClassifierQuote.textContent = "“" + String(view.text || "") + "”";
+  }
+  if (elements.block0ClassifierChoices) {
+    elements.block0ClassifierChoices.innerHTML = "";
+    (view.options || []).forEach(function renderClassificationChoice(tag) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "block0-classifier-choice";
+      button.dataset.classificationTag = tag;
+      button.textContent = tag;
+      button.classList.toggle("is-mismatch", view.mismatchTag === tag);
+      button.setAttribute("aria-label", "이 구절을 " + tag + " 개념으로 분류");
+      elements.block0ClassifierChoices.appendChild(button);
+    });
+  }
+  if (elements.block0ClassifierFeedback) {
+    elements.block0ClassifierFeedback.textContent = String(view.feedback || "");
+    elements.block0ClassifierFeedback.classList.toggle("is-visible", Boolean(view.feedback));
   }
 }
 
@@ -5637,16 +5952,50 @@ function runBlock0AnswerRecoveryPipeline(currentQuestion, done) {
 }
 
 /** 태그 획득 시 해금 규칙 적용과 UI 갱신을 처리한다. */
-function collectBlock0Tag(selectedTag, rewardTag, prefix, notificationKind) {
+function collectBlock0Tag(selectedTag, rewardTag, prefix, notificationKind, evidenceText, evidencePath) {
   var targetPrefix = prefix || getActivePuzzlePrefix();
   var tagToCollect = rewardTag || selectedTag;
   var collectedTags = state[targetPrefix + "CollectedTags"];
   var isNewTag = collectedTags.indexOf(tagToCollect) === -1;
+  var isEvidence = notificationKind !== "synthesized" && Boolean(String(evidenceText || "").trim());
+  var evidenceResult = null;
+  if (isEvidence) {
+    if (!isNewTag) {
+      renderBlock0Panel();
+      renderInvestigationPanel();
+      touchPuzzleActivity(targetPrefix);
+      return;
+    }
+    evidenceResult = rememberEvidencePhrase(targetPrefix, tagToCollect, evidenceText, evidencePath);
+    if (!evidenceResult.added) {
+      renderBlock0Panel();
+      renderInvestigationPanel();
+      touchPuzzleActivity(targetPrefix);
+      return;
+    }
+    if (evidenceResult.progress.count < evidenceResult.progress.required) {
+      setBlock0ContextTag("");
+      logSuccess(
+        "개념 후보 · " + tagToCollect + " " + evidenceResult.progress.count + "/" + evidenceResult.progress.required
+      );
+      renderBlock0Panel();
+      renderInvestigationPanel();
+      touchPuzzleActivity(targetPrefix);
+      return;
+    }
+  }
   setBlock0ContextTag(tagToCollect);
   if (isNewTag) {
     collectedTags.push(tagToCollect);
-    logSuccess("관계 단면 연결: " + tagToCollect);
-    showTuiRecoveryNotification(tagToCollect, targetPrefix, notificationKind || "fragment");
+    triggerConceptActivationEffect(targetPrefix, tagToCollect);
+    logSuccess(isEvidence ? "개념 정규화: " + tagToCollect : "관계 단면 연결: " + tagToCollect);
+    showTuiRecoveryNotification(
+      tagToCollect,
+      targetPrefix,
+      isEvidence ? "normalized" : (notificationKind || "fragment"),
+      evidenceText,
+      evidenceResult ? evidenceResult.progress : null
+    );
   }
 
   if (!isNewTag) {
@@ -6148,7 +6497,43 @@ function handleFinalChainInteraction(clickEvent) {
   return true;
 }
 
-/** block0 일괄 복구 슬롯 클릭 시 값을 비운다. */
+function getQuestionForRelationSlot(prefix, slotKey) {
+  var safePrefix = String(prefix || "block0");
+  var match = null;
+  var questionIndex = -1;
+  if (safePrefix === "block0") {
+    return getBlock0QuestionForSlot(slotKey);
+  }
+  match = String(slotKey || "").match(/^sequential-(\d+)$/);
+  questionIndex = match ? Number(match[1]) : -1;
+  if (!Number.isInteger(questionIndex) || questionIndex < 0) {
+    return null;
+  }
+  return getPuzzleQuestions(safePrefix)[questionIndex] || null;
+}
+
+/** 빈 관계칸이 요구하는 근거 기록만 로그창에 간결하게 표시한다. */
+function showRelationSlotEvidenceGuide(prefix, slotKey) {
+  var question = getQuestionForRelationSlot(prefix, slotKey);
+  var guide = question && question.evidenceGuide ? question.evidenceGuide : null;
+  var files = guide && Array.isArray(guide.files) ? guide.files.filter(Boolean) : [];
+  var prompt = question ? String(question.prompt || "").replace(/\[\s*\]/g, "[ ]").replace(/\s+/g, " ").trim() : "";
+  if (!question || !guide || files.length === 0) {
+    return false;
+  }
+  clearPuzzleIdleHint();
+  clearLog();
+  setLogPinnedState(state, true);
+  setTerminalLogExpanded(true);
+  logInfo("[관계 단서] " + prompt);
+  logSystem("찾아볼 기록: " + files.join(" · "));
+  if (guide.focus) {
+    logSystem("확인할 내용: " + String(guide.focus));
+  }
+  return true;
+}
+
+/** 관계 슬롯 클릭 시 선택값을 놓거나, 빈칸의 근거 기록을 안내한다. */
 function handleBlock0ClauseSlotClick(clickEvent) {
   var finalOutputButton = clickEvent.target ? clickEvent.target.closest("[data-final-output-download]") : null;
   if (finalOutputButton) {
@@ -6176,6 +6561,7 @@ function handleBlock0ClauseSlotClick(clickEvent) {
       return;
     }
     if (!answers[slotKey]) {
+      showRelationSlotEvidenceGuide(prefix, slotKey);
       return;
     }
     clearBlock0BatchSlot(slotKey);
@@ -6190,6 +6576,7 @@ function handleBlock0ClauseSlotClick(clickEvent) {
       return;
     }
     if (!state[prefix + "PurposeValue"]) {
+      showRelationSlotEvidenceGuide(prefix, slotKey);
       return;
     }
     setPuzzlePurposeValue(state, prefix, "");
@@ -6298,7 +6685,7 @@ function onSequentialBlockFileOpened(path) {
   }
 }
 
-/** PREVIEW BUFFER 내 태그 링크 클릭 시 즉시 인벤토리에 추가한다. */
+/** PREVIEW BUFFER에서 찾은 구절을 고정 분류 작업대로 보낸다. */
 function handleInvestigationPreviewActivity() {
   if (!previewFilePath) {
     return;
@@ -6335,11 +6722,17 @@ function handleInvestigationPreviewClick(clickEvent) {
 
   var selectedTag = String(target.dataset.tag || "");
   var prefix = getPuzzlePrefixForPath(previewFilePath);
-  if (!selectedTag) {
+  if (!selectedTag || target.classList.contains("is-collected")) {
     return;
   }
 
-  collectBlock0Tag(selectedTag, selectedTag, prefix);
+  selectEvidenceForClassification(
+    prefix,
+    selectedTag,
+    String(target.dataset.evidenceText || ""),
+    String(target.dataset.path || previewFilePath || "")
+  );
+  renderBlock0Panel();
   if (previewFilePath && previewFileLines.length > 0 && getPuzzleFileIndex(prefix)[previewFilePath]) {
     renderPreviewBufferWithTagLinks(previewFilePath, previewFileLines);
   }

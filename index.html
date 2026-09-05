@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HYRESIS : LOCAL OBSERVER GATEWAY</title>
-    <link rel="stylesheet" href="./styles.css?v=20260810-copy-trim" />
+    <link rel="stylesheet" href="./styles.css?v=20260906-readable-scale" />
   </head>
   <body>
     <!-- 앱 루트: 부팅/로그인/터미널/FTP 패널을 모두 포함 -->
@@ -12,13 +12,11 @@
       <main class="terminal">
         <header class="tui-topbar" aria-label="세션 상태">
           <div class="tui-brand"><span class="tui-brand-mark">H</span> HYRESIS</div>
-          <nav class="tui-workspaces" aria-label="작업 공간">
-            <span class="tui-workspace is-active">1:RECOVERY</span>
-            <span class="tui-workspace">2:TRACE</span>
-            <span class="tui-workspace">3:ARCHIVE</span>
-          </nav>
+          <div class="tui-case-summary" aria-label="현재 사건">
+            <span>CASE C-17</span>
+            <strong id="tui-current-trace">ENTRY ALIGNMENT</strong>
+          </div>
           <div class="tui-os-actions">
-            <button type="button" id="tui-arrange" aria-label="열린 창 자동 정렬">ARRANGE</button>
             <button type="button" id="tui-notification-toggle" aria-label="알림 기록 열기">EVENTS <span id="tui-notification-count">0</span></button>
           </div>
           <div class="tui-session"><span class="tui-status-dot"></span> LOCAL</div>
@@ -26,32 +24,11 @@
         <!-- 상단 1차/2차 패널 + 하단 3차 로그 -->
         <div class="terminal-workspace is-disconnected" id="terminal-workspace">
           <section class="stage-workspace" id="stage-workspace">
-            <section class="case-window tui-window" id="case-window" aria-label="사건 C-17" data-tui-window="case">
-              <header class="case-window-head tui-window-handle" data-window-handle>
-                <div class="tui-pane-label"><span class="tui-pane-index">00</span> CASE C-17</div>
-                <div class="case-window-state">ACTIVE INVESTIGATION</div>
-                <div class="tui-window-controls">
-                  <button type="button" data-window-action="minimize" aria-label="사건 창 최소화">_</button>
-                  <button type="button" data-window-action="maximize" aria-label="사건 창 최대화">□</button>
-                </div>
-              </header>
-              <div class="case-window-body">
-                <div class="case-window-kicker">LOCAL FORENSIC SESSION</div>
-                <h1>하이레시스를 죽인 것은 누구인가?</h1>
-                <p>발견된 기록과 복구 프로세스만 이 사건 세션에 등록됩니다.</p>
-                <div class="case-process-list" id="case-process-list"></div>
-              </div>
-            </section>
             <!-- 파일 인덱스 -->
-            <aside class="investigation-panel tui-window is-window-closed" id="investigation-panel" aria-label="복구 파일 탐색" data-tui-window="index">
-              <div class="investigation-nav tui-window-handle" data-window-handle>
-                <div class="tui-pane-label"><span class="tui-pane-index">01</span> INDEX</div>
+            <aside class="investigation-panel" id="investigation-panel" aria-label="복구 파일 탐색">
+              <div class="investigation-nav">
+                <div class="tui-pane-label"><span class="tui-pane-index">01</span> RECORDS</div>
                 <div class="investigation-path" id="investigation-path">ftp://hyresis.local/</div>
-                <div class="tui-window-controls">
-                  <button type="button" data-window-action="minimize" aria-label="파일 창 최소화">_</button>
-                  <button type="button" data-window-action="maximize" aria-label="파일 창 최대화">□</button>
-                  <button type="button" data-window-action="close" aria-label="파일 창 닫기">×</button>
-                </div>
               </div>
               <section class="ftp-explorer" id="ftp-explorer">
                 <div class="investigation-list" id="investigation-list"></div>
@@ -60,15 +37,10 @@
             </aside>
 
             <!-- 복구 작업대 -->
-            <section class="recovery-shell tui-window is-window-closed" id="recovery-dock" aria-label="현재 복구 작업" data-tui-window="blocks">
-              <header class="recovery-shell-head tui-window-handle" data-window-handle>
-                <div class="recovery-shell-title"><span class="tui-pane-index">02</span> ACTIVE BLOCK WINDOW</div>
-                <div class="recovery-shell-badge">FOCUSED</div>
-                <div class="tui-window-controls">
-                  <button type="button" data-window-action="minimize" aria-label="블록 창 최소화">_</button>
-                  <button type="button" data-window-action="maximize" aria-label="블록 창 최대화">□</button>
-                  <button type="button" data-window-action="close" aria-label="블록 창 닫기">×</button>
-                </div>
+            <section class="recovery-shell" id="recovery-dock" aria-label="현재 복구 작업">
+              <header class="recovery-shell-head">
+                <div class="recovery-shell-title"><span class="tui-pane-index">02</span> ACTIVE RECOVERY</div>
+                <div class="recovery-shell-badge">LIVE</div>
               </header>
               <nav class="block-window-dock" id="block-window-dock" aria-label="열린 복구 창"></nav>
               <section class="block0-panel" id="block0-panel">
@@ -95,6 +67,16 @@
               </section>
               <aside class="block0-tool-shelf is-hidden" id="block0-tool-shelf" aria-label="관계 복구 작업대">
                 <p class="block0-tool-note" id="block0-tool-note">단면을 시작 칸에 놓으면 필요한 연결점이 열립니다.</p>
+                <section class="block0-classifier is-hidden" id="block0-classifier" aria-label="찾은 의미 분류">
+                  <div class="block0-classifier-head">
+                    <span>찾은 의미 분류</span>
+                    <small id="block0-classifier-source"></small>
+                  </div>
+                  <blockquote id="block0-classifier-quote"></blockquote>
+                  <div class="block0-classifier-prompt">이 구절이 가리키는 개념은?</div>
+                  <div class="block0-classifier-choices" id="block0-classifier-choices"></div>
+                  <div class="block0-classifier-feedback" id="block0-classifier-feedback" aria-live="polite"></div>
+                </section>
                 <div class="block0-tool-grid">
                   <section class="block0-tool-group is-hidden" id="block0-inventory-group">
                     <div class="block0-title">관계 단면</div>
@@ -121,15 +103,10 @@
           </section>
 
           <!-- 필요할 때만 펼치는 로그/명령 입력 -->
-          <section class="terminal-pane tui-window is-window-closed is-disconnected" id="terminal-pane" aria-label="시스템 로그" data-tui-window="log">
-            <div class="terminal-summary-row tui-window-handle" data-window-handle>
-              <div class="tui-pane-label"><span class="tui-pane-index">03</span> EVENT LOG</div>
+          <section class="terminal-pane is-disconnected" id="terminal-pane" aria-label="시스템 로그">
+            <div class="terminal-summary-row">
+              <div class="tui-pane-label"><span class="tui-pane-index">03</span> SYSTEM LOG</div>
               <button type="button" class="terminal-log-toggle" id="terminal-log-toggle" aria-expanded="false">로그</button>
-              <div class="tui-window-controls">
-                <button type="button" data-window-action="minimize" aria-label="로그 창 최소화">_</button>
-                <button type="button" data-window-action="maximize" aria-label="로그 창 최대화">□</button>
-                <button type="button" data-window-action="close" aria-label="로그 창 닫기">×</button>
-              </div>
             </div>
             <div class="terminal-log-details is-collapsed" id="terminal-log-details">
               <div class="terminal-log" id="terminal-log" aria-live="polite"></div>
@@ -150,9 +127,8 @@
           <header><span>RECOVERY EVENTS</span><button type="button" id="tui-notification-close" aria-label="알림 기록 닫기">×</button></header>
           <div id="tui-notification-history"></div>
         </aside>
-        <footer class="tui-statusbar" aria-label="단축키 안내">
-          <span><b>WM</b> OBSERVER</span>
-          <div class="tui-taskbar" id="tui-taskbar" aria-label="실행 중인 창"></div>
+        <footer class="tui-statusbar" aria-label="세션 상태">
+          <span><b>OBSERVER</b> · LOCAL RECOVERY SESSION</span>
           <span>UTF-8 <b>HYRESIS://LOCAL</b></span>
         </footer>
       </main>
@@ -189,6 +165,6 @@
 
     </div>
 
-  <script type="module" src="./app.js?v=20260811-copy-trim"></script>
+  <script type="module" src="./app.js?v=20260905-relation-slot-guides"></script>
   </body>
 </html>
